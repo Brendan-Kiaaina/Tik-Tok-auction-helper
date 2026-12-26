@@ -1,0 +1,12 @@
+# Price data belongs to TCGplayer and PriceCharting, so it is downloaded, never committed.
+data/catalog.json
+data/extra_prices.json
+ios/AuctionHelper/prices.json
+
+__pycache__/
+.pytest_cache/
+.build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store

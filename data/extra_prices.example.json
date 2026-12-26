@@ -1,0 +1,17 @@
+{
+  "note": "Copy this to extra_prices.json and add products TCGplayer has no price for. The entry below is made up. Optional fields: number, grade, japanese, korean, estimate (worked out from another price) and asking (no sales found). The last two widen the range.",
+  "items": [
+    {
+      "id": "x1",
+      "name": "Example Booster Pack",
+      "set": "Example Set",
+      "sealed": true,
+      "low": 1.0,
+      "high": 1.5,
+      "source": "Where the price came from",
+      "date": "2026-01-01"
+    }
+  ],
+  "checks_note": "Second opinions on products TCGplayer does price. They never replace its price, they only flag a gap of more than 15%. Fields: name, price, source, date.",
+  "checks": []
+}
