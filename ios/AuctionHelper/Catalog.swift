@@ -124,7 +124,8 @@ final class Catalog {
         (#"\bcc\b"#, "classic collection"), (#"\bfa\b"#, "full art"),
         (#"\bpc (?=elite trainer)"#, "pokemon center "),
         (#"\bvan gogh\b"#, "grey felt hat"), (#"\btag team\b"#, ""),
-        (#"\bgem (pack )?(volume|vol)?\W*(?=\d)"#, "gem pack vol "),
+        (#"\bgem\W*(pack\W*)?(volume|vol|v)?\W*(?=\d)"#, "gem pack vol "),
+        (#"\bpkc\b"#, "pokemon center"),
         (#"\bfirst partner box\b"#, "first partner illustration collection"),
         (#"\bm (?=\w+[ -]ex\b)"#, "mega "), (#"\bcoin sets?\b"#, "coinset"),
         (#"\bkr\b"#, "korean"), (#"\bsymphony\b"#, "symphonia"),
@@ -149,6 +150,11 @@ final class Catalog {
     private static let condition = [
         #"(?i)\([^()]*?\b((?:(?:minor|slight|slightly|small)\s+)?(?:"# + flaw + #"))\b[^()]*(?:\)|$)"#, #"(?i)\((imp\w*|dam\w*|dent?|(?:slight|small|minor)\w*(?: \w+)?)\W*$"#,
         #"(?i)\b((?:(?:minor|slight|slightly|small)\s+)?(?:"# + flaw + #"))\b"#,
+    ]
+    /// Short forms that are probably, but not surely, the first reading: pattern, name, first and second reading.
+    private static let guesses = [
+        (#"(?i)\bsp(?= coll)"#, "Super-Premium", "super premium", "special"),
+        (#"(?i)\bpkc\b"#, "Pokemon Center", "pokemon center", " "),
     ]
     private static let japanese = #"\b(jp|jpn|jap|japan|japanese)\b"#
     private static let filler = words("""
@@ -298,12 +304,12 @@ final class Catalog {
     }
 
     private func anyLanguage(_ title: String) -> PriceMatch {
-        if let sp = title.first(#"(?i)\bsp coll"#)?[0] {  // usually Super-Premium, but it could be short for Special
-            func reading(_ words: String) -> PriceMatch { anyLanguage(title.replacingFirst(sp, words + sp.dropFirst(2))) }
-            var r = reading("super premium")
-            let other = reading("special")
+        for (pattern, name, first, second) in Self.guesses {
+            guard let said = title.first(pattern)?[0] else { continue }
+            var r = anyLanguage(title.replacingFirst(said, first))
+            let other = anyLanguage(title.replacingFirst(said, second))
             guard r.status != .unknown else { return r }
-            r.why = ((r.status == .check ? [r.why] : []) + ["\"SP\" taken to mean Super-Premium"]).joined(separator: ". ")
+            r.why = ((r.status == .check ? [r.why] : []) + ["\"\(said.uppercased())\" taken to mean \(name)"]).joined(separator: ". ")
             r.status = .check
             if other.status != .unknown {
                 r.low = min(r.low, other.low)
@@ -367,6 +373,7 @@ final class Catalog {
             grade = "\(g[1]!) \(g[2]!)".uppercased()
             text = text.replacingOccurrences(of: g[0]!, with: " ")
         }
+        text = text.replacing(#"\b(gem\b[ a-z]*)#"#, "$1 ")  // "GEM #4" is a volume, not a card number
         var number: String?
         if let n = text.first(#"#\s*([a-z]*\d+)"#) ?? text.first(#"(?<!\d)((?:gg|tg)?\d{1,3})/(?:gg|tg)?\d{2,3}\b"#)
             ?? text.first(#"\b((?:gg|tg|h|sm|swsh|svp|rc)\d+)\b"#) {
@@ -528,7 +535,7 @@ final class Catalog {
         }
         if first.asking == true { 
             why.append(first.source?.contains("lowest") == true ? "Only asking prices, no recent sales"
-                       : "Shop asking price, no sales found")
+                       : "Shop asking prices, few or no sales found")
         }
         if first.estimate == true { why.append("Worked out from box prices") }
         if first.grade != nil { why.append("Graded cards often have few sales") }

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 DETAIL = re.compile(
-    r"([\dOlI,]+)\s*left\W+Prob\w*\W+([\d.,]+)\s*%\W*(?:\$?\s*([\d.,]+)|free)\s*ship", re.I)
+    r"([\dOlI,]+)\s*[a-z]{3,5}\W+Prob\w*\W+([\d.,]+)\s*%\W*(?:\$?\s*([\d.,]+)|free)\s*ship", re.I)
 AVAILABLE = re.compile(r"Available\s+([\d,]+)", re.I)
 SOLD = re.compile(r"\bSold\s+([\d,]+)", re.I)
 BID = re.compile(r"\bBid\s*\$\s*([\d,]+(?:\.\d\d)?)", re.I)
@@ -19,7 +19,7 @@ NOT_TITLE = re.compile(
     r"^(available|sold \d|bid for a chance|the available|no more items|learn more|next bid"
     r"|(great|good|so-so|poor|unsure|unknown|unclear):|(great|good|so-so|poor) (to|even)\b|[<\d–-]+% chance"
     r"|\$\d+ (usual|next)|bid up to|no (surely )?good bid|no past sales|not sure of|good only|open (the|it)|then scroll"
-    r"|read \d+ of|keep scrolling|new auction|not reading|open auction|scroll the|whole list read|now tap|tap sold|reopen|usual close|uses the|can.?t read"
+    r"|read \d+ of|keep scrolling|new auction|not reading|open auction|scroll the|whole list read|now tap|tap sold|reopen|\d+ sales? missed|usual close|uses the|can.?t read"
     r"|move this window|costs \$|worth \$)", re.I)
 
 

@@ -88,6 +88,30 @@ final class AuctionTests: XCTestCase {
         XCTAssertEqual(a.list.check.restarts, 1)
     }
 
+    func testTheSoldTabSettlesMissedSales() {
+        // Sold while nothing was on screen: a big prize and a pack.
+        let later = ["Available 141", "Sold 259", "30th Celebration ETB", "$15.00", "ab******", "Gem 6 Pack", "$11.00", "cd******",
+                     "Zorvex Singles Pack", "$11.00", "ab******", "Gem 6 Pack", "$11.00", "cd******"]
+        let start = [card(143, "Bid $1"), list, sold, card(141, "Bid $1")]
+        let before = auction(start)
+        XCTAssertEqual(before.missed, 2)
+        XCTAssertTrue(before.warnings.contains("2 sales missed, maybe a big prize. Tap Sold and scroll it"))
+        let a = auction(start + [later])
+        XCTAssertEqual(a.missed, 0)
+        XCTAssertEqual(a.poolCount, 141)
+        XCTAssertFalse(a.pool.contains { $0.prize.title == "30th Celebration ETB" })
+        XCTAssertEqual(a.pool.first { $0.prize.title == "Gem 6 Pack" }?.prize.left, 30)
+        // Reading it again changes nothing, and neither does an older copy of the tab.
+        XCTAssertEqual(auction(start + [later, later, sold]).poolCount, 141)
+        // Only part of the new sales are on the screen, so nothing is taken out yet.
+        XCTAssertEqual(auction(start + [["Available 100", "Sold 300"] + later.dropFirst(2)]).poolCount, 143)
+    }
+
+    func testPacksMissedAreNotABigPrize() {
+        let packs = ["Available 50", "Sold 350", "Gem 6 Pack", "50 left. Probability: 100%, $3.99 shipping"]
+        XCTAssertEqual(auction([card(50, "Bid $1"), packs, card(49, "Bid $1")]).warnings.filter { $0.contains("missed") }, [])
+    }
+
     // MARK: - Noticing another auction
 
     /// Another seller's list of the same size, with fewer prizes left than `list`.
@@ -265,7 +289,7 @@ final class AuctionTests: XCTestCase {
         var own = [r.headline, r.chance, r.payment, r.limit, r.basis, r.advice, a.doubt] + a.warnings
         own += ["Great to Good. Not sure of 3 of 9 prizes: x", "No surely good bid right now (lowest is $27)", "Bid up to $22",
                 "Open the list again and scroll to the end", "Scroll the whole prize list again", "Can't read the prizes",
-                "<1% chance of a prize worth $35 or more", "Poor: 61–64¢ back per $1 spent", "Read 12 of 53", "New auction", "Not reading the screen", "Open Auction Helper and tap Start", "Open the prize list and scroll to the end"]
+                "<1% chance of a prize worth $35 or more", "Poor: 61–64¢ back per $1 spent", "Read 12 of 53", "New auction", "Not reading the screen", "2 sales missed, maybe a big prize. Tap Sold and scroll it", "Open Auction Helper and tap Start", "Open the prize list and scroll to the end"]
         for line in own where !line.isEmpty { XCTAssertTrue(PrizeList.isNotTitle(line), line) }
     }
 
@@ -342,7 +366,7 @@ final class AuctionTests: XCTestCase {
         XCTAssertEqual(bundle.source, "TCGplayer market price")
         XCTAssertEqual(bundle.date.count, 10)
         XCTAssertTrue(try XCTUnwrap(bundle.other).source.hasPrefix("eBay sales"))
-        XCTAssertEqual(coins.why, "Shop asking price, no sales found")
+        XCTAssertEqual(coins.why, "Shop asking prices, few or no sales found")
     }
 
     func testUnsurePricesGiveARange() throws {

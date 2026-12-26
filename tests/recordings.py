@@ -220,3 +220,18 @@ PHONE_9 = {"available": 369, "closes": [20, 20, 23, 22, 23, 22, 20, 20, 20, 20],
     ("GEM 7 SEALED BOX", 5, 0, ["Gem Pack Vol 7 Booster Box"]),
     ("PALDEA EVOLVED (ETB)", 5, 0, ["Paldea Evolved Elite Trainer Box"]),
 ]}
+
+# Tenth phone test: "V4" for volume 4, "PKC" for Pokemon Center, two Chinese gift products, and two missed sales.
+PHONE_10 = {"available": 144, "closes": [40, 43, 46, 40, 40, 40, 40, 40, 40, 43, 40], "rows": [
+    ("Gem V.4 Pack", 57, 3.99, ["Gem Pack Vol 4 Booster Pack"]),
+    ("NIGHT} 30th Celebration UPC (Imperfect)", 5, 7.74, ["30th Celebration Ultra-Premium Collection [Night]"]),
+    ("151 Ultra Premium Collection", 3, 7.74, ["151 Ultra-Premium Collection"]),
+    ("PKC} Fusion Strike Elite Trainer Box", 2, 7.74, ["Fusion Strike Pokemon Center Elite Trainer Box"]),
+    ("Champion's Path Elite Trainer Box", 1, 7.74, ["Champion's Path Elite Trainer Box"]),
+    ("151 ELite Trainer Box", 1, 7.74, ["151 Elite Trainer Box"]),
+    ("30th Celebration Elite Trainer Box", 2, 7.74, ["30th Celebration Elite Trainer Box"]),
+    ("Prismatic Evolution Poster Collection", 1, 4.29, ["Prismatic Evolutions Poster Collection"]),
+    ("Mid-Autumn Gift Box 2026", 8, 4.29, ["Mid-Autumn Festival Gift Box 2026"]),
+    ("151 Magnet Blind Box", 8, 4.29, ["Collect 151 Puzzle Refrigerator Magnet Blind Box"]),
+    ("Gem V4 Pack", 56, 3.99, ["Gem Pack Vol 4 Booster Pack"]),
+]}

@@ -22,7 +22,8 @@ PHRASES = [
     (r"\bcc\b", "classic collection"), (r"\bfa\b", "full art"),
     (r"\bpc (?=elite trainer)", "pokemon center "),
     (r"\bvan gogh\b", "grey felt hat"), (r"\btag team\b", ""),
-    (r"\bgem (pack )?(volume|vol)?\W*(?=\d)", "gem pack vol "),
+    (r"\bgem\W*(pack\W*)?(volume|vol|v)?\W*(?=\d)", "gem pack vol "),
+    (r"\bpkc\b", "pokemon center"),
     (r"\bfirst partner box\b", "first partner illustration collection"),
     (r"\bm (?=\w+[ -]ex\b)", "mega "), (r"\bcoin sets?\b", "coinset"), (r"\b30(th)? anniv\w*", "30th celebration"), (r"\bsleeves?\b", "sleeved"),
     (r"\bkr\b", "korean"), (r"\bsymphony\b", "symphonia"),
@@ -54,6 +55,9 @@ WORN = r"imperf\w*|damag(?!e (?:pump|mover|counter))\w*|dmg|dent(?:s|ed)?|crush\
 # The word itself, with any brackets around it. The end may be cut off, as in "(Imperfec…".
 CONDITION = [rf"\([^()]*?\b((?:(?:minor|slight|slightly|small)\s+)?(?:{WORN}))\b[^()]*(?:\)|$)", r"\((imp\w*|dam\w*|dent?|(?:slight|small|minor)\w*(?: \w+)?)\W*$",
              rf"\b((?:(?:minor|slight|slightly|small)\s+)?(?:{WORN}))\b"]
+# Short forms that are probably, but not surely, the first reading: pattern, name, first and second reading.
+GUESSES = [(r"\bsp(?= coll)", "Super-Premium", "super premium", "special"),
+           (r"\bpkc\b", "Pokemon Center", "pokemon center", " ")]
 VERSIONS = {"case", "display", "jumbo", "sleeved", "half", "center", "stamped"}
 FILLER = {"the", "a", "of", "and", "with", "random", "lot", "sealed", "raw", "nm", "ch", "chinese",
           "english", "en", "pokemon", "tcg", "mega", "evolution", "promo", "card", "sv", "me", "mar"}
@@ -265,13 +269,15 @@ class Catalog:
         return r
 
     def _any_language(self, title):
-        sp = re.search(r"\bsp(?= coll)", title, re.I)
-        if sp:  # usually Super-Premium, but it could be short for Special
-            r, other = (self._any_language(title[:sp.start()] + w + title[sp.end():]) for w in ("super premium", "special"))
+        for pattern, name, first, second in GUESSES:
+            said = re.search(pattern, title, re.I)
+            if not said:
+                continue
+            r, other = (self._any_language(title[:said.start()] + w + title[said.end():]) for w in (first, second))
             if r.status == "unknown":
                 return r
             why = [r.why] if r.status == "check" else []
-            r.title, r.status, r.why = title, "check", ". ".join(why + ['"SP" taken to mean Super-Premium'])
+            r.title, r.status, r.why = title, "check", ". ".join(why + [f'"{said[0].upper()}" taken to mean {name}'])
             if other.status != "unknown":
                 r.low, r.high = min(r.low, other.low), max(r.high, other.high)
             return r
@@ -320,6 +326,7 @@ class Catalog:
         grade = f"{g[1]} {g[2]}".upper() if g else None
         if g:
             text = text.replace(g[0], " ")
+        text = re.sub(r"\b(gem\b[ a-z]*)#", r"\1 ", text)  # "GEM #4" is a volume, not a card number
         n = re.search(r"#\s*([a-z]*\d+)", text) or re.search(r"(?<!\d)((?:gg|tg)?\d{1,3})/(?:gg|tg)?\d{2,3}\b", text) \
             or re.search(r"\b((?:gg|tg|h|sm|swsh|svp|rc)\d+)\b", text)
         number = norm_number(n[1]) if n else None
@@ -448,7 +455,7 @@ class Catalog:
             r.high = round(max([r.price * 1.5] + [i["high"] * times for i in others]), 2)
         if first.get("asking"):
             why.append("Only asking prices, no recent sales" if "lowest" in first["source"]
-                       else "Shop asking price, no sales found")
+                       else "Shop asking prices, few or no sales found")
         if first.get("estimate"):
             why.append("Worked out from box prices")
         if first.get("grade"):

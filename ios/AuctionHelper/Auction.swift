@@ -105,6 +105,8 @@ struct Auction {
     private var pendingCard: [Int] = [], pendingCount = 0  // frames in a row with the same surprising count
     private var known: [String: Int] = [:]     // prize names on the last full list, with how many were left
     private var knownAvailable: Int?
+    private var whole: [PricedPrize] = []      // the last full list, before any sales since
+    private var wholeSold: Int?                // how many had been sold when it was read
     private var cardTitle: CardTitle?, cardTitleFrames = 0
     private var titles: [CardTitle] = []       // recent prizes named on the auction card, newest last
     private var strangeFrames: [[String]] = [] // frames in a row whose prize list is not this auction's
@@ -133,8 +135,8 @@ struct Auction {
     var warnings: [String] {
         guard let rating else { return [] }
         var out = [listProblem].compactMap { $0 }
-        if missed >= 3 {
-            out.append("Reopen the prize list: \(missed) sales missed")
+        if missed >= 3 || missedMatters {
+            out.append("\(missed) sale\(missed > 1 ? "s" : "") missed\(missedMatters ? ", maybe a big prize" : ""). Tap Sold and scroll it")
         } else if differs {
             out.append("Scroll the whole prize list again")
         }
@@ -182,6 +184,19 @@ struct Auction {
     /// Sales that happened while the auction card was not on screen.
     var missed: Int { max(0, poolCount - (left ?? poolCount)) }
 
+    /// True when the prizes in the missed sales, if they were the dearest ones, would change the value a lot.
+    private var missedMatters: Bool {
+        guard missed > 0 else { return false }
+        var gone = missed, lost = 0.0, all = 0.0
+        for row in pool.sorted(by: { $0.match.price > $1.match.price }) {
+            all += Double(row.prize.left) * row.match.price
+            let n = min(gone, row.prize.left)
+            lost += Double(n) * row.match.price
+            gone -= n
+        }
+        return all > 0 && lost > 0.05 * all
+    }
+
     private static let card = #/\b(\d[\d,]*)\s*/\s*(\d[\d,]*)\s*left/#.ignoresCase()
     private static let next = #/\bBid\s*\$\s*([\d,]+(?:\.\d\d)?)/#.ignoresCase()
     private static let starting = #/\$\s*([\d,]+(?:\.\d\d)?)\s*Starting bid/#.ignoresCase()
@@ -207,6 +222,8 @@ struct Auction {
                 pool = list.prizes.map { PricedPrize(prize: $0, match: .unknown("")) }
                 known = Dictionary(list.prizes.map { ($0.name, $0.left) }, uniquingKeysWith: +)
                 knownAvailable = list.available
+                whole = pool
+                wholeSold = lines.lazy.compactMap { $0.firstMatch(of: Self.soldTab) }.first.flatMap { Self.number($0.1) }.map { Int($0) }
                 isNew = false
             }
             // After a sale the pool was updated from the winner card, so check it against TikTok's rows.
@@ -395,6 +412,17 @@ struct Auction {
         }
         if sold.isEmpty { sold = rows } else { join(rows) }
         closes = sold.map(\.price)
+        removeSold(Int(count))
+    }
+
+    /// The Sold tab names every prize won since the list was read, so it settles which ones are gone.
+    private mutating func removeSold(_ count: Int) {
+        guard let wholeSold, count > wholeSold else { return }
+        let since = count - wholeSold, before = whole.reduce(0) { $0 + $1.prize.left }
+        // An older Sold tab must not put back a prize that was seen being won.
+        guard sold.count >= since, since >= before - poolCount else { return }
+        pool = whole
+        for sale in sold.prefix(since) { remove(sale.title) }
     }
 
     /// Extends the sold list with a screen that overlaps its end by two rows or more.

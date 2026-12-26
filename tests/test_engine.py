@@ -8,7 +8,7 @@ import pytest
 from engine.match import Catalog
 from engine.parse import Prize, complete, join_sold, parse_frame, parse_sold, stitch, total_available
 from engine.value import Slot, advise, headline, likely_close, mean, moment, rate, slots
-from tests.recordings import AUCTION_B, AUCTION_A, AUCTION_A_LATE, PHONE, PHONE_2, PHONE_4, PHONE_5, PHONE_6, PHONE_7, PHONE_8, PHONE_9, AUCTION_C
+from tests.recordings import AUCTION_B, AUCTION_A, AUCTION_A_LATE, PHONE, PHONE_2, PHONE_4, PHONE_5, PHONE_6, PHONE_7, PHONE_8, PHONE_9, PHONE_10, AUCTION_C
 
 DATA = pathlib.Path(__file__).parent.parent / "data"
 SNAPSHOT = datetime.date(2026, 12, 22)
@@ -377,3 +377,22 @@ def test_ninth_phone_auction(catalog):
         assert catalog.match(title).names[0].startswith(want[0]), title
     r = rate(pool_of(PHONE_9, catalog), 21, PHONE_9["closes"], tax=0.08)
     assert r.missing == [] and r.ends == ("Poor", "So-so") and r.back_high < 0.85
+
+
+@pytest.mark.parametrize("title", ["Gem V4 Pack", "Gem V.4 Pack", "GEM V 4 PACK", "Gem Vol4 Pack", "Gem Volume 4 Pack", "Gem #4 Pack",
+                                   "Gem Pack #4", "GEM4 PACK", "Gem 4 Pack", "Gem Pack V4"])
+def test_ways_to_write_gem_4(catalog, title):
+    assert catalog.match(title).names == ["Gem Pack Vol 4 Booster Pack (Chinese Gem Pack)"]
+
+
+def test_tenth_phone_auction(catalog):
+    for title, _, _, want in PHONE_10["rows"]:
+        assert catalog.match(title).names[0].startswith(want[0]), title
+    center = catalog.match("PKC} Fusion Strike Elite Trainer Box")
+    assert center.status == "check" and "Pokemon Center" in center.why and center.low < 300 < 440 < center.high
+    r = rate(pool_of(PHONE_10, catalog), 40, PHONE_10["closes"], tax=0.08)
+    assert r.missing == [] and 0.85 < r.back_low < r.back_high < 1
+
+
+def test_left_can_be_misread():
+    assert [r.left for r in parse_frame(["Gem V4 Pack", "56 lcft. Probability: 39.16%, $3.99 shipping"])] == [56]

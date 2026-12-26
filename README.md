@@ -31,6 +31,7 @@ screen frames ──> text ──> prize list ──> product + price ──> ra
    5 times a second. The result is shown in a Picture in Picture window, which iOS lets float over other apps.
 2. **Rebuild the list.** Only a few prizes fit on screen, so frames taken while scrolling are lined up and joined.
    TikTok shows how many prizes are left, and the app says when its own count doesn't match.
+   Prizes sold while it wasn't watching are taken off the list using TikTok's Sold tab.
 3. **Identify each prize.** Sellers write `(2X UPC LOT) 30TH DAY/NIGHT BUNDLE…`, the phone cuts titles off, and
    text reading makes mistakes. Titles are normalised, misread letters repaired, and candidates scored by how rare
    the words they share are (inverse document frequency). Quantity, grade, language and damage are read too.
@@ -63,8 +64,8 @@ expected value of the next draw stays the same: many small gains are balanced by
 
 ## Accuracy
 
-- **On the phone:** the latest live test read all 368 of 368 prizes and found a price for each one.
-- **Stress test, older boxes and tins:** 1,149 products with a known price, given shortened, misspelled and cut-off
+- **On the phone:** a live test read all 368 of 368 prizes and found a price for each one.
+- **Stress test, older boxes and tins:** 1,151 products with a known price, given shortened, misspelled and cut-off
   titles. 91% got the right price, though over a third of those were flagged as unsure. 1% were wrong with no warning.
 - **Stress test, single cards:** 200 random cards worth $15 or more. 40% were matched firmly, 58% were flagged as
   unsure, and 2% were wrong with no warning. Single cards are the weakest part.

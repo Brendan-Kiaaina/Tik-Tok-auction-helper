@@ -120,10 +120,10 @@ struct PrizeList {
     var counted: Int { prizes.reduce(0) { $0 + $1.left } }
     var isComplete: Bool { available != nil && counted == available }
 
-    private static let detail = #/([\dOlI,]+)\s*left\W+Prob\w*\W+([\d.,]+)\s*%\W*(?:([\d.,]+)|free)\s*ship/#.ignoresCase()
+    private static let detail = #/([\dOlI,]+)\s*[a-z]{3,5}\W+Prob\w*\W+([\d.,]+)\s*%\W*(?:([\d.,]+)|free)\s*ship/#.ignoresCase()
     private static let availableCount = #/Available\s+([\d,]+)/#.ignoresCase()
     // Text around the list, and every line of this app's own window, which is on the screen too.
-    private static let notTitle = #/^(available|sold \d|bid for a chance|the available|no more items|learn more|next bid|(great|good|so-so|poor|unsure|unknown|unclear):|(great|good|so-so|poor) (to|even)\b|[<\d–-]+% chance|\$\d+ (usual|next)|bid up to|no (surely )?good bid|no past sales|not sure of|good only|open (the|it)|then scroll|read \d+ of|keep scrolling|new auction|not reading|open auction|scroll the|whole list read|now tap|tap sold|reopen|usual close|uses the|can.?t read|move this window|costs \$|worth \$)/#.ignoresCase()
+    private static let notTitle = #/^(available|sold \d|bid for a chance|the available|no more items|learn more|next bid|(great|good|so-so|poor|unsure|unknown|unclear):|(great|good|so-so|poor) (to|even)\b|[<\d–-]+% chance|\$\d+ (usual|next)|bid up to|no (surely )?good bid|no past sales|not sure of|good only|open (the|it)|then scroll|read \d+ of|keep scrolling|new auction|not reading|open auction|scroll the|whole list read|now tap|tap sold|reopen|\d+ sales? missed|usual close|uses the|can.?t read|move this window|costs \$|worth \$)/#.ignoresCase()
 
     static func isNotTitle(_ line: String) -> Bool { line.contains(notTitle) }
 
