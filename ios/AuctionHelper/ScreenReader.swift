@@ -9,11 +9,13 @@ final class ScreenReader: NSObject, ObservableObject {
     @Published private(set) var auction = Auction()
     @Published private(set) var pricesFrom = "Loading prices"
     @Published private(set) var status = "Not sharing yet"
+    @Published private(set) var isSharing = false
     @Published private(set) var framesRead = 0
     @Published private(set) var milliseconds = 0
 
     private let queue = DispatchQueue(label: "screen-reader")
     private var stream: SCStream?
+    private var askedForWholeScreen = false
     private var working = Auction()  // only used on `queue`
     private var catalog: Catalog?     // only used on `queue`
     private var lastRead = Date.distantPast  // only used on `queue`
@@ -69,7 +71,8 @@ final class ScreenReader: NSObject, ObservableObject {
         let picker = SCContentSharingPicker.shared
         picker.add(self)
         picker.isActive = true
-        picker.present()
+        askedForWholeScreen = true
+        picker.present(using: .display)  // the whole screen, with no choice of a single app
     }
 
     func stop() {
@@ -77,6 +80,7 @@ final class ScreenReader: NSObject, ObservableObject {
         stream = nil
         SCContentSharingPicker.shared.isActive = false
         status = "Stopped"
+        isSharing = false
         Task { try? await old?.stopCapture() }
     }
 
@@ -96,14 +100,17 @@ final class ScreenReader: NSObject, ObservableObject {
             try new.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
             try await new.startCapture()
             stream = new
-            show("Reading the screen")
+            show("Reading the screen", isSharing: true)
         } catch {
-            show("Could not start: \(error.localizedDescription)")
+            show("Could not start: \(error.localizedDescription)", isSharing: false)
         }
     }
 
-    private func show(_ text: String) {
-        DispatchQueue.main.async { self.status = text }
+    private func show(_ text: String, isSharing: Bool? = nil) {
+        DispatchQueue.main.async {
+            self.status = text
+            if let isSharing { self.isSharing = isSharing }
+        }
     }
 
     private func recognize(_ image: CVPixelBuffer) {
@@ -136,7 +143,12 @@ extension ScreenReader: SCStreamOutput, SCStreamDelegate {
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
-        show("Sharing stopped: \(error.localizedDescription) (\((error as NSError).code))")
+        DispatchQueue.main.async {
+            guard stream === self.stream else { return }  // an older one, already replaced
+            self.stream = nil
+            self.isSharing = false
+            self.status = "Sharing stopped: \(error.localizedDescription) (\((error as NSError).code))"
+        }
     }
 }
 
@@ -150,6 +162,13 @@ extension ScreenReader: SCContentSharingPickerObserver {
     }
 
     func contentSharingPickerStartDidFailWithError(_ error: Error) {
-        show("Could not ask to share: \(error.localizedDescription)")
+        DispatchQueue.main.async {
+            if self.askedForWholeScreen {  // ask the general way instead, which lets you choose
+                self.askedForWholeScreen = false
+                SCContentSharingPicker.shared.present()
+            } else {
+                self.status = "Could not ask to share: \(error.localizedDescription)"
+            }
+        }
     }
 }

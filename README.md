@@ -96,7 +96,7 @@ Then, on a Mac with Xcode 27 and an iPhone on iOS 27:
 
 1. Open `ios/AuctionHelper.xcodeproj`. Under Signing & Capabilities, choose your team and a unique bundle identifier.
 2. Connect the iPhone, turn on Developer Mode if asked, and press Run.
-3. Follow the four steps shown in the app.
+3. Follow the steps in the app. Start asks to share the whole screen, then opens the floating window.
 
 The app refreshes TCGplayer prices itself. Prices you add by hand don't refresh.
 

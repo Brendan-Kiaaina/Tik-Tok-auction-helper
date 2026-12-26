@@ -265,7 +265,7 @@ final class AuctionTests: XCTestCase {
         var own = [r.headline, r.chance, r.payment, r.limit, r.basis, r.advice, a.doubt] + a.warnings
         own += ["Great to Good. Not sure of 3 of 9 prizes: x", "No surely good bid right now (lowest is $27)", "Bid up to $22",
                 "Open the list again and scroll to the end", "Scroll the whole prize list again", "Can't read the prizes",
-                "<1% chance of a prize worth $35 or more", "Poor: 61–64¢ back per $1 spent", "Read 12 of 53", "New auction", "Open the prize list and scroll to the end"]
+                "<1% chance of a prize worth $35 or more", "Poor: 61–64¢ back per $1 spent", "Read 12 of 53", "New auction", "Not reading the screen", "Open Auction Helper and tap Start", "Open the prize list and scroll to the end"]
         for line in own where !line.isEmpty { XCTAssertTrue(PrizeList.isNotTitle(line), line) }
     }
 

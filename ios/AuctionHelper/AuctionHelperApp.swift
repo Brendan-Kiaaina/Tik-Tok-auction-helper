@@ -23,7 +23,10 @@ struct ContentView: View {
                 Section {
                     ShareLink("Share results", item: results)
                     Button("Clear") { reader.clear() }
-                    Button("Stop sharing", role: .destructive) { reader.stop() }
+                    Button("Stop", role: .destructive) {
+                        reader.stop()
+                        window.close()
+                    }
                 } footer: {
                     Text("A new auction is noticed by itself. If the window still shows the old one, tap Clear.")
                 }
@@ -34,15 +37,23 @@ struct ContentView: View {
                 reader.setTax(tax)
             }
             .onChange(of: tax) { reader.setTax(tax) }
+            .onChange(of: reader.isSharing) { if reader.isSharing { window.open() } }
         }
     }
 
     private var steps: some View {
         Section("Steps") {
-            Button("1. Share the screen") { reader.start() }
-            Button("2. Open the floating window") { window.open() }
-            Text("3. In TikTok, open the prize list and scroll to the end.")
-            Text("4. Tap Sold to read past winning bids, then close the list and watch the rating.")
+            // Starts sharing the whole screen. The window opens by itself once you allow it.
+            Button(startTitle) { reader.isSharing ? window.open() : reader.start() }
+                .bold()
+                .disabled(reader.isSharing && window.isOpen)
+            // The window can only open while this preview is on the screen.
+            Summary(reader: reader)
+                .frame(height: 130)
+                .background(SourceView(view: window.source))
+            if !window.message.isEmpty { Text(window.message).foregroundStyle(.red) }
+            Text("2. In TikTok, open the prize list and scroll to the end.")
+            Text("3. Tap Sold to read past winning bids, then close the list and watch the rating.")
             LabeledContent("Sales tax on the bid, %") {
                 TextField("0", value: $tax, format: .number.precision(.fractionLength(0...4)))
                     .keyboardType(.numbersAndPunctuation)  // unlike the number pad, it has a return key
@@ -50,6 +61,11 @@ struct ContentView: View {
             }
             Toggle("Show \"Bid up to\" in the window", isOn: $showsLimit)
         }
+    }
+
+    private var startTitle: String {
+        if !reader.isSharing { return "1. Start" }
+        return window.isOpen ? "1. Started. Go to TikTok" : "1. Open the window"
     }
 
     /// What the floating window leaves out.
@@ -68,10 +84,6 @@ struct ContentView: View {
             LabeledContent("Screen", value: reader.status)
             LabeledContent("Prices from", value: reader.pricesFrom)
             LabeledContent("Frames read", value: "\(reader.framesRead), \(reader.milliseconds) ms each")
-            if !window.message.isEmpty { Text(window.message).foregroundStyle(.red) }
-            Summary(reader: reader)
-                .frame(height: 130)
-                .background(SourceView(view: window.source))
         }
     }
 
@@ -195,9 +207,10 @@ struct Summary: View {
     /// While the prize list is open and not finished, its progress matters more than the rating.
     private var isScrolling: Bool { auction.isReadingList && !auction.isListKnown }
 
-    private var showsRating: Bool { !isScrolling && auction.rating != nil }
+    private var showsRating: Bool { reader.isSharing && !isScrolling && auction.rating != nil }
 
     private var title: String {
+        if !reader.isSharing { return "Not reading the screen" }  // so an old rating is never taken for a live one
         if isScrolling { return "Read \(auction.list.counted) of \(auction.list.available ?? 0)" }
         if let rating = auction.rating { return rating.headline }
         if !auction.pool.isEmpty { return "Whole list read" }
@@ -208,6 +221,7 @@ struct Summary: View {
     }
 
     private var detail: String {
+        if !reader.isSharing { return "Open Auction Helper and tap Start" }
         if isScrolling { return "Keep scrolling the prize list" }
         if let rating = auction.rating { return rating.chance }
         if !auction.pool.isEmpty { return "Now tap Sold" }
@@ -217,7 +231,7 @@ struct Summary: View {
     }
 
     private var color: Color {
-        guard !isScrolling, let band = auction.rating?.band else { return auction.listProblem == nil ? .white : .orange }
+        guard reader.isSharing, !isScrolling, let band = auction.rating?.band else { return auction.listProblem == nil ? .white : .orange }
         switch band {
         case .great, .good: return .green
         case .soSo: return .yellow

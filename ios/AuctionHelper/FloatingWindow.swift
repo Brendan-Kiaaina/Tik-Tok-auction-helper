@@ -5,8 +5,10 @@ import SwiftUI
 /// Shows a SwiftUI view in a Picture in Picture window that stays above other apps.
 final class FloatingWindow: NSObject, ObservableObject, AVPictureInPictureControllerDelegate {
     @Published private(set) var message = ""
+    @Published private(set) var isOpen = false
     let source = UIView()  // must be on screen in the app before the window can open
     private var controller: AVPictureInPictureController?
+    private var opening: Task<Void, Never>?
 
     func prepare(_ content: some View) {
         guard controller == nil else { return }
@@ -34,13 +36,36 @@ final class FloatingWindow: NSObject, ObservableObject, AVPictureInPictureContro
         controller = pip
     }
 
+    /// Keeps trying for a few seconds, because the app is not active until the sharing sheet has closed.
+    /// If you leave for TikTok sooner, iOS opens the window by itself.
     func open() {
-        guard let controller, controller.isPictureInPicturePossible else {
-            message = "The window is not ready yet. Try again in a second."
-            return
-        }
         message = ""
-        controller.startPictureInPicture()
+        opening?.cancel()
+        opening = Task { @MainActor in
+            for _ in 0..<12 {
+                guard let controller = self.controller, !controller.isPictureInPictureActive else { return }
+                if controller.isPictureInPicturePossible, UIApplication.shared.applicationState == .active {
+                    controller.startPictureInPicture()
+                }
+                try? await Task.sleep(for: .milliseconds(500))
+                if Task.isCancelled { return }
+            }
+            if !self.isOpen, self.message.isEmpty { self.message = "The window did not open. Tap Open the window." }
+        }
+    }
+
+    func close() {
+        opening?.cancel()
+        controller?.stopPictureInPicture()
+    }
+
+    func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) {
+        isOpen = true
+        message = ""
+    }
+
+    func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) {
+        isOpen = false
     }
 
     func pictureInPictureController(_ controller: AVPictureInPictureController,
