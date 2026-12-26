@@ -1,11 +1,15 @@
 # Auction Helper
 
-An iPhone app that tells you, live, whether a Pokémon prize auction on TikTok is worth a bid.
+An iPhone app that reads live TikTok Pokémon auctions on screen, prices every prize, and estimates the value back per $1 bid.
 
-In these auctions you don't bid on an item. You bid on a random draw from a pool of hundreds of prizes: a few
+**Built with:** Swift, SwiftUI, ScreenCaptureKit, Vision, Python, pytest, GitHub Actions
+
+## The problem
+
+In these auctions you don't bid on an item, but on a random draw from a pool of hundreds of prizes: a few
 expensive boxes, and a lot of $2 packs. The seller shows every prize and its odds, but nobody can price 300 items
-in their head before the timer runs out. This app reads the prize list off the screen, prices every item, and shows
-one line in a small window that floats over TikTok:
+in their head before the timer runs out. This app does it for you and shows the answer in a small window that floats
+over TikTok:
 
 ```
 Poor: 61–65¢ back per $1 spent
@@ -42,7 +46,7 @@ screen frames ──> text ──> prize list ──> product + price ──> ra
 | So-so | 75¢ or more |
 | Poor | less than that |
 
-## Decisions worth explaining
+## Design decisions
 
 **Say when a price isn't certain.** A confident wrong answer costs real money. A vague title, two sources more than
 15% apart, or a price over 14 days old gives a range instead of a number. If the range crosses a rating, the app
@@ -57,7 +61,7 @@ winning bids and uses the median of the last 8.
 expected value of the next draw stays the same: many small gains are balanced by rare big drops. A simulation in
 [`tests/test_engine.py`](tests/test_engine.py) checks this. What does help is being choosy about which auction to enter.
 
-## How accurate is it?
+## Accuracy
 
 - **On the phone:** the latest live test read all 368 of 368 prizes and found a price for each one.
 - **Stress test, older boxes and tins:** 1,149 products with a known price, given shortened, misspelled and cut-off
@@ -68,7 +72,7 @@ expected value of the next draw stays the same: many small gains are balanced by
 The stress-test titles are made up by rules, so those scores are a guide, not real-world accuracy. The rating bands,
 the 25% margin on uncertain prices and the 10% taken off slightly damaged boxes are judgement calls, not measurements.
 
-## Ideas used
+## Concepts applied
 
 | Idea | Where |
 |---|---|
@@ -80,7 +84,7 @@ the 25% margin on uncertain prices and the 10% taken off slightly damaged boxes 
 
 The rules were worked out in Python first, where they are quick to test, then written again in Swift for the phone.
 
-## Run it
+## Getting started
 
 **No price data is included**, because TCGplayer and PriceCharting don't allow it to be republished. The first
 command downloads TCGplayer prices from [TCGCSV](https://tcgcsv.com). You need Python 3.11 or later.
@@ -110,7 +114,7 @@ cd ios && swift test
 Tests that check exact prices need the price list of one particular day, so they are skipped without it.
 The rest run anywhere, and on every push.
 
-## Layout
+## Project structure
 
 ```
 engine/   parse.py reads the list, match.py finds products, value.py rates the bet
