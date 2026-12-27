@@ -112,6 +112,76 @@ final class AuctionTests: XCTestCase {
         XCTAssertEqual(auction([card(50, "Bid $1"), packs, card(49, "Bid $1")]).warnings.filter { $0.contains("missed") }, [])
     }
 
+    /// The phone reported rows with the shape "# left. Probability: #.##%", so the shipping was read apart from them or not at all.
+    func testShippingReadOnItsOwnLine() {
+        func read(_ lines: [String]) -> PrizeList {
+            var list = PrizeList()
+            list.read(["Available 437", "Sold 63"] + lines)
+            return list
+        }
+        let a = "128 left. Probability: 29.29%", b = "10 left. Probability: 2.28%,"
+        for lines in [["Gem V4 Pack", a, "$3.99 shipping", "Night 30th Celebration UPC", b, "$7.74 shipping"],
+                      ["Gem V4 Pack", "$3.99 shipping", a, "Night 30th Celebration UPC", "$7.74 shipping", b]] {
+            let list = read(lines)
+            XCTAssertEqual(list.prizes.map(\.title), ["Gem V4 Pack", "Night 30th Celebration UPC"])
+            XCTAssertEqual(list.prizes.map(\.shipping), [3.99, 7.74])
+            XCTAssertTrue(list.check.summary.contains("unreadable 0"))
+        }
+        let none = read(["Gem V4 Pack", a, "Eevee 188/167", "1 left. Probability: 0.22%, Free shipping"])
+        XCTAssertEqual(none.prizes.map(\.title), ["Eevee 188/167"])  // not assumed to be free
+        XCTAssertTrue(none.check.summary.contains("unreadable 1"))
+    }
+
+    // MARK: - Recent spins
+
+    /// 100 prizes left: 10 boxes worth more than a bid costs, and 90 packs worth about $2.
+    func spins(left boxes: Int, _ packs: Int, won: [String], more: [[String]] = []) -> Auction {
+        let n = boxes + packs
+        func row(_ title: String, _ k: Int) -> [String] {
+            k == 0 ? [] : [title, "\(k) left. Probability: \(String(format: "%.2f", Double(k * 10000 / n) / 100))%, $4.00 shipping"]
+        }
+        let list = ["Available \(n)", "Sold \(400 - n)"] + row("30th Celebration ETB", boxes) + row("Gem 6 Pack", packs)
+        let tab = ["Available \(n)", "Sold \(400 - n)"] + won.flatMap { [$0, "$20.00", "ab******"] }
+        return auction([card(n, "Bid $20"), list, tab] + more)
+    }
+
+    func testDudsRaiseTheOddsOnlyBecauseTheyAreGone() throws {
+        let a = spins(left: 10, 90, won: Array(repeating: "Gem 6 Pack", count: 25))
+        let r = try XCTUnwrap(a.recent)
+        XCTAssertEqual(r.count, 20)
+        XCTAssertEqual(r.chanceBefore, 10 / 120, accuracy: 1e-9)
+        XCTAssertEqual(r.chanceNow, 0.1, accuracy: 1e-9)
+        XCTAssertGreaterThan(r.change, 0)
+        XCTAssertTrue(r.line.hasPrefix("Last 20 spins: no good prizes. Value back up "))
+        // The streak does not touch the rating: the same prizes left rate the same whatever was won.
+        let b = spins(left: 10, 90, won: Array(repeating: "30th Celebration ETB", count: 25))
+        XCTAssertEqual(a.rating, b.rating)
+        XCTAssertLessThan(b.recent!.change, 0)
+        XCTAssertLessThan(b.recent!.chanceNow, b.recent!.chanceBefore)
+        XCTAssertTrue(b.recent!.line.hasPrefix("Last 20 spins: 20 good prizes. Value back down "))
+    }
+
+    func testRecentSpinsFollowTheWinnerCard() {
+        let won = [["someone won!", "Winning bid $20. See surprise now!"], ["30th Celebration ETB", "someone here's your instant surp..."], card(99, "Bid $20")]
+        let start = Array(repeating: "Gem 6 Pack", count: 6)
+        let a = spins(left: 10, 90, won: start, more: won)
+        XCTAssertEqual(a.recent?.count, 7)
+        XCTAssertEqual(a.recent?.good, ["30th Celebration ETB"])
+        XCTAssertLessThan(a.recent!.change, 0)
+        // The Sold tab then shows the same win, and it is not counted twice.
+        let tab = ["Available 99", "Sold 301", "30th Celebration E…", "$20.00", "ab******", "Gem 6 Pack", "$20.00", "ab******"]
+        let b = spins(left: 10, 90, won: start, more: won + [tab])
+        XCTAssertEqual(b.recent?.count, 7)
+        XCTAssertEqual(b.poolCount, 99)
+    }
+
+    func testRecentSpinsNeedToBeKnown() {
+        let packs = Array(repeating: "Gem 6 Pack", count: 6)
+        XCTAssertNil(spins(left: 10, 90, won: Array(packs.prefix(4))).recent)  // too few
+        XCTAssertNil(spins(left: 10, 90, won: packs, more: [card(98, "Bid $20")]).recent)  // sales missed
+        XCTAssertNil(spins(left: 10, 90, won: packs + ["Zorvex Singles Pack"]).recent)  // no price
+    }
+
     // MARK: - Noticing another auction
 
     /// Another seller's list of the same size, with fewer prizes left than `list`.
@@ -289,7 +359,7 @@ final class AuctionTests: XCTestCase {
         var own = [r.headline, r.chance, r.payment, r.limit, r.basis, r.advice, a.doubt] + a.warnings
         own += ["Great to Good. Not sure of 3 of 9 prizes: x", "No surely good bid right now (lowest is $27)", "Bid up to $22",
                 "Open the list again and scroll to the end", "Scroll the whole prize list again", "Can't read the prizes",
-                "<1% chance of a prize worth $35 or more", "Poor: 61–64¢ back per $1 spent", "Read 12 of 53", "New auction", "Not reading the screen", "2 sales missed, maybe a big prize. Tap Sold and scroll it", "Open Auction Helper and tap Start", "Open the prize list and scroll to the end"]
+                "<1% chance of a prize worth $35 or more", "Poor: 61–64¢ back per $1 spent", "Read 12 of 53", "New auction", "Not reading the screen", "Last 20 spins: no good prizes. Value back up 3¢", "2 sales missed, maybe a big prize. Tap Sold and scroll it", "Open Auction Helper and tap Start", "Open the prize list and scroll to the end"]
         for line in own where !line.isEmpty { XCTAssertTrue(PrizeList.isNotTitle(line), line) }
     }
 

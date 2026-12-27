@@ -75,6 +75,11 @@ struct ContentView: View {
                 ForEach(summary(rating), id: \.self) { Text($0) }
                 if !reader.auction.doubt.isEmpty { Text(reader.auction.doubt) }
                 Text("\(reader.auction.poolCount) prizes left")
+                if let recent = reader.auction.recent {
+                    ForEach(recent.details, id: \.self) { Text($0) }
+                } else {
+                    Text("To compare the last \(RecentSpins.most) spins, tap Sold and scroll it. Every prize needs a price.")
+                }
             }
         }
     }
@@ -102,6 +107,7 @@ struct ContentView: View {
         var lines = ["Prizes left: \(auction.poolCount), \(check) (\(auction.list.counted) of \(auction.list.available ?? 0) read), "
             + "sales missed: \(auction.missed), frames: \(reader.framesRead), ms per frame: \(reader.milliseconds), prices from \(reader.pricesFrom)"]
         if let rating = auction.rating { lines += summary(rating) }
+        if let recent = auction.recent { lines += recent.details }
         if !auction.doubt.isEmpty { lines.append(auction.doubt) }
         lines.append("Sales tax on the bid: \(tax.formatted(.number.precision(.fractionLength(0...4))))%")
         lines.append("Average shipping: \(money(auction.averageShipping)), prizes with no price: \(auction.unpricedCount)")
@@ -192,6 +198,10 @@ struct Summary: View {
                 if showsLimit, rating.band != .unknown { Text(rating.limit).font(.caption).foregroundStyle(.gray) }
                 ForEach(auction.warnings.prefix(2), id: \.self) {
                     Text($0).font(.caption).foregroundStyle(.orange)
+                }
+                // Warnings come first when there is no room for both.
+                if auction.warnings.count < 2, let recent = auction.recent, recent.change != 0 {
+                    Text(recent.line).font(.caption).foregroundStyle(.gray)
                 }
             }
         }

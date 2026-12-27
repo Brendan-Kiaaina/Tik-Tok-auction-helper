@@ -80,6 +80,33 @@ struct Rating: Equatable {
     }
 }
 
+/// What the last spins won, and how the odds moved because those prizes are gone.
+/// The rating already uses the prizes that are left, so this explains it and never adds to it.
+struct RecentSpins: Equatable {
+    static let most = 20, fewest = 5
+    var count: Int
+    var good: [String]            // prizes won that were worth the full cost of a bid
+    var chanceBefore, chanceNow: Double  // of a prize worth the full cost
+    var backBefore, backNow: Double      // value back per $1
+
+    private func cents(_ x: Double) -> Int { Int((x * 100).rounded()) }
+    private var wins: String { good.isEmpty ? "no good prizes" : good.count == 1 ? "1 good prize" : "\(good.count) good prizes" }
+    var change: Int { cents(backNow) - cents(backBefore) }
+
+    /// For the floating window.
+    var line: String {
+        let moved = change == 0 ? "Value back about the same" : "Value back \(change > 0 ? "up" : "down") \(abs(change))¢"
+        return "Last \(count) spins: \(wins). \(moved)"
+    }
+    var details: [String] {
+        func percent(_ x: Double) -> String { String(format: "%.1f%%", x * 100) }
+        return ["Last \(count) spins: \(wins)" + (good.isEmpty ? "" : " (\(good.prefix(3).joined(separator: ", "))\(good.count > 3 ? " and more" : ""))"),
+                "Chance of a prize worth the full cost: \(percent(chanceBefore)) before those spins, \(percent(chanceNow)) now",
+                "Value back per $1: \(cents(backBefore))¢ before those spins, \(cents(backNow))¢ now",
+                "Only the prizes that are gone change the odds. A streak does not make a good prize due."]
+    }
+}
+
 /// A prize with the price found for it.
 struct PricedPrize {
     var prize: Prize
@@ -97,6 +124,7 @@ struct Auction {
     private(set) var rating: Rating?
     private(set) var isReadingList = false
     private(set) var differs = false           // the open list disagrees with the pool
+    private(set) var recent: RecentSpins?      // nil when the last spins are not known well enough
     private(set) var isNew = false             // the app switched to this auction by itself
     var tax = 0.0                              // on the bid only, 0.09 for 9%
 
@@ -107,6 +135,8 @@ struct Auction {
     private var knownAvailable: Int?
     private var whole: [PricedPrize] = []      // the last full list, before any sales since
     private var wholeSold: Int?                // how many had been sold when it was read
+    private var wins: [String] = []            // prizes won, newest first
+    private var winsSold: Int?                 // the Sold count that `wins` goes up to
     private var cardTitle: CardTitle?, cardTitleFrames = 0
     private var titles: [CardTitle] = []       // recent prizes named on the auction card, newest last
     private var strangeFrames: [[String]] = [] // frames in a row whose prize list is not this auction's
@@ -224,6 +254,10 @@ struct Auction {
                 knownAvailable = list.available
                 whole = pool
                 wholeSold = lines.lazy.compactMap { $0.firstMatch(of: Self.soldTab) }.first.flatMap { Self.number($0.1) }.map { Int($0) }
+                if let wholeSold, let winsSold, wholeSold > winsSold {  // some were won unseen
+                    wins = []
+                    self.winsSold = nil
+                }
                 isNew = false
             }
             // After a sale the pool was updated from the winner card, so check it against TikTok's rows.
@@ -236,6 +270,7 @@ struct Auction {
         if let catalog {
             for i in pool.indices { pool[i].match = catalog.match(pool[i].prize.title) }
             rating = rate()
+            recent = recentSpins(catalog)
         }
     }
 
@@ -258,6 +293,8 @@ struct Auction {
             if i > 0, line.contains(Self.prize), !countedPrize {
                 countedPrize = true
                 remove(lines[i - 1])
+                wins.insert(PrizeList.clean(lines[i - 1]), at: 0)
+                winsSold = winsSold.map { $0 + 1 }
             }
         }
     }
@@ -413,7 +450,32 @@ struct Auction {
         if sold.isEmpty { sold = rows } else { join(rows) }
         closes = sold.map(\.price)
         removeSold(Int(count))
+        updateWins(Int(count))
     }
+
+    /// Adds the newest rows of the Sold tab to the wins already known.
+    private mutating func updateWins(_ count: Int) {
+        let titles = sold.map(\.title)
+        guard let known = winsSold else {
+            (wins, winsSold) = (titles, count)
+            return
+        }
+        guard count >= known else { return }  // an older copy of the tab
+        let joined = titles.prefix(count - known) + wins
+        // The two must agree where they overlap, or a win was missed.
+        let fits = titles.count >= count - known && zip(titles, joined).allSatisfy { Self.isSame($0, $1) }
+        wins = fits && joined.count > titles.count ? Array(joined) : titles
+        winsSold = count
+    }
+
+    /// Titles are cut off at different lengths on the card, the list and the Sold tab.
+    private static func isSame(_ a: String, _ b: String) -> Bool {
+        let a = plain(a), b = plain(b)
+        guard min(a.count, b.count) >= 3 else { return a == b }
+        return a.hasPrefix(b) || b.hasPrefix(a) || PrizeList.similarity(a, b) >= 0.8
+    }
+
+    private static func plain(_ title: String) -> String { Prize(title: title, left: 0, probability: 0, shipping: 0).name }
 
     /// The Sold tab names every prize won since the list was read, so it settles which ones are gone.
     private mutating func removeSold(_ count: Int) {
@@ -477,6 +539,22 @@ struct Auction {
                       goodUpTo: max(0, (low / Rating.good - shipping) / (1 + tax)),
                       missingNeeds: missing.isEmpty ? 0 : max(0, Rating.good * cost - worth) * count / Double(unpricedCount),
                       missing: missing.map(\.prize.title))
+    }
+
+    /// Puts the last prizes won back in the pool, to compare the odds then and now at the same cost.
+    private func recentSpins(_ catalog: Catalog) -> RecentSpins? {
+        guard let rating, missed == 0, unpricedCount == 0, wins.count >= RecentSpins.fewest else { return nil }
+        let won = wins.prefix(RecentSpins.most).map { title in
+            (title, (pool + whole).first { Self.isSame($0.prize.title, title) && $0.match.status != .unknown }?.match ?? catalog.match(title))
+        }
+        guard !won.contains(where: { $0.1.status == .unknown }) else { return nil }
+        let left = Double(poolCount), before = left + Double(won.count), cost = rating.cost
+        let value = pool.reduce(0) { $0 + Double($1.prize.left) * $1.match.price }
+        let good = pool.reduce(0) { $0 + ($1.match.price >= cost ? Double($1.prize.left) : 0) }
+        let goodWon = won.filter { $0.1.price >= cost }.map(\.0)
+        return RecentSpins(count: won.count, good: goodWon,
+                           chanceBefore: (good + Double(goodWon.count)) / before, chanceNow: good / left,
+                           backBefore: (value + won.reduce(0) { $0 + $1.1.price }) / before / cost, backNow: value / left / cost)
     }
 
     private static func median(_ sorted: [Double]) -> Double {

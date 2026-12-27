@@ -123,7 +123,7 @@ struct PrizeList {
     private static let detail = #/([\dOlI,]+)\s*[a-z]{3,5}\W+Prob\w*\W+([\d.,]+)\s*%\W*(?:([\d.,]+)|free)\s*ship/#.ignoresCase()
     private static let availableCount = #/Available\s+([\d,]+)/#.ignoresCase()
     // Text around the list, and every line of this app's own window, which is on the screen too.
-    private static let notTitle = #/^(available|sold \d|bid for a chance|the available|no more items|learn more|next bid|(great|good|so-so|poor|unsure|unknown|unclear):|(great|good|so-so|poor) (to|even)\b|[<\d–-]+% chance|\$\d+ (usual|next)|bid up to|no (surely )?good bid|no past sales|not sure of|good only|open (the|it)|then scroll|read \d+ of|keep scrolling|new auction|not reading|open auction|scroll the|whole list read|now tap|tap sold|reopen|\d+ sales? missed|usual close|uses the|can.?t read|move this window|costs \$|worth \$)/#.ignoresCase()
+    private static let notTitle = #/^(available|sold \d|bid for a chance|the available|no more items|learn more|next bid|(great|good|so-so|poor|unsure|unknown|unclear):|(great|good|so-so|poor) (to|even)\b|[<\d–-]+% chance|\$\d+ (usual|next)|bid up to|no (surely )?good bid|no past sales|not sure of|good only|open (the|it)|then scroll|read \d+ of|keep scrolling|new auction|not reading|open auction|scroll the|whole list read|now tap|tap sold|reopen|\d+ sales? missed|last \d+ spins|usual close|uses the|can.?t read|move this window|costs \$|worth \$)/#.ignoresCase()
 
     static func isNotTitle(_ line: String) -> Bool { line.contains(notTitle) }
 
@@ -136,7 +136,7 @@ struct PrizeList {
             check.note(header: false, lines: lines, accepted: 0, misfits: 0, unreadable: lines.filter { $0.contains(ListCheck.rowLike) })
             return false
         }
-        let below = Array(lines[(start + 1)...])
+        let below = Self.joined(Array(lines[(start + 1)...]))
         let found = Self.rows(below)
         // A misread number does not fit its own percentage.
         let rows = found.filter { abs(100 * Double($0.left) / Double(count) - $0.probability) < 0.06 }
@@ -154,6 +154,35 @@ struct PrizeList {
         add(rows)
         prizes = best(within: count)
         return true
+    }
+
+    private static let half = #/\bprob\w*\W+[\d.,]+\s*%\W*$/#.ignoresCase()
+    private static let shippingOnly = #/^\W*(?:[\d.,]+|free)\s*ship/#.ignoresCase()
+
+    /// Puts a row's details back on one line when the shipping was read apart from the rest, just before or after it.
+    /// Without any shipping text the row stays rejected: it is never assumed to be free.
+    static func joined(_ lines: [String]) -> [String] {
+        var out: [String] = [], i = 0, spare: String?
+        while i < lines.count {
+            let line = lines[i]
+            i += 1
+            if line.contains(shippingOnly) {
+                spare = line  // never a title
+                continue
+            }
+            if line.contains(half) {
+                if i < lines.count, lines[i].contains(shippingOnly) {
+                    out.append(line + ", " + lines[i])
+                    i += 1
+                } else {
+                    out.append(spare.map { line + ", " + $0 } ?? line)
+                }
+            } else {
+                out.append(line)
+            }
+            spare = nil
+        }
+        return out
     }
 
     private static func rows(_ lines: [String]) -> [Prize] {

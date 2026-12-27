@@ -62,6 +62,9 @@ winning bids and uses the median of the last 8.
 expected value of the next draw stays the same: many small gains are balanced by rare big drops. A simulation in
 [`tests/test_engine.py`](tests/test_engine.py) checks this. What does help is being choosy about which auction to enter.
 
+**A streak is not a signal.** The app compares the odds before and after the last 20 prizes won, because the prizes
+that are gone do change what is left. The rating already counts that, so a run of bad prizes never raises it twice.
+
 ## Accuracy
 
 - **On the phone:** a live test read all 368 of 368 prizes and found a price for each one.

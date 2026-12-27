@@ -19,7 +19,7 @@ NOT_TITLE = re.compile(
     r"^(available|sold \d|bid for a chance|the available|no more items|learn more|next bid"
     r"|(great|good|so-so|poor|unsure|unknown|unclear):|(great|good|so-so|poor) (to|even)\b|[<\d–-]+% chance"
     r"|\$\d+ (usual|next)|bid up to|no (surely )?good bid|no past sales|not sure of|good only|open (the|it)|then scroll"
-    r"|read \d+ of|keep scrolling|new auction|not reading|open auction|scroll the|whole list read|now tap|tap sold|reopen|\d+ sales? missed|usual close|uses the|can.?t read"
+    r"|read \d+ of|keep scrolling|new auction|not reading|open auction|scroll the|whole list read|now tap|tap sold|reopen|\d+ sales? missed|last \d+ spins|usual close|uses the|can.?t read"
     r"|move this window|costs \$|worth \$)", re.I)
 
 
@@ -45,10 +45,37 @@ def clean_title(s):
     return re.sub(r"\s+", " ", s[:cut.start()] if cut else s).strip(" .") + ("…" if cut else "")
 
 
+HALF = re.compile(r"\bprob\w*\W+[\d.,]+\s*%\W*$", re.I)
+SHIPPING_ONLY = re.compile(r"^\W*(?:[\d.,]+|free)\s*ship", re.I)
+
+
+def joined(lines):
+    """Put a row's details back on one line when the shipping was read apart from the rest, just before or after it.
+
+    Without any shipping text the row stays rejected: it is never assumed to be free.
+    """
+    out, spare, i = [], None, 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if SHIPPING_ONLY.search(line):
+            spare = line  # never a title
+            continue
+        if HALF.search(line):
+            if i < len(lines) and SHIPPING_ONLY.search(lines[i]):
+                line += ", " + lines[i]
+                i += 1
+            elif spare:
+                line += ", " + spare
+        out.append(line)
+        spare = None
+    return out
+
+
 def parse_frame(lines):
     """Rows with both a title and a details line. Rows cut off by the edge are dropped."""
     rows, title = [], None
-    for line in lines:
+    for line in joined(lines):
         m = DETAIL.search(line)
         if m:
             if title:

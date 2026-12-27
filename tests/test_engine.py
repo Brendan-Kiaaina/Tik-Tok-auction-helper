@@ -396,3 +396,14 @@ def test_tenth_phone_auction(catalog):
 
 def test_left_can_be_misread():
     assert [r.left for r in parse_frame(["Gem V4 Pack", "56 lcft. Probability: 39.16%, $3.99 shipping"])] == [56]
+
+
+def test_shipping_read_on_its_own_line():
+    a, b = "128 left. Probability: 29.29%", "10 left. Probability: 2.28%,"
+    want = [("Gem V4 Pack", 128, 3.99), ("Night 30th Celebration UPC", 10, 7.74)]
+    after = ["Gem V4 Pack", a, "$3.99 shipping", "Night 30th Celebration UPC", b, "$7.74 shipping"]
+    before = ["Gem V4 Pack", "$3.99 shipping", a, "Night 30th Celebration UPC", "$7.74 shipping", b]
+    for lines in (after, before):
+        assert [(r.title, r.left, r.shipping) for r in parse_frame(lines)] == want
+    # No shipping text: left out, not counted as free, and the next row keeps its own title.
+    assert [r.title for r in parse_frame(["Gem V4 Pack", a, "Eevee 188/167", "1 left. Probability: 0.22%, Free shipping"])] == ["Eevee 188/167"]
