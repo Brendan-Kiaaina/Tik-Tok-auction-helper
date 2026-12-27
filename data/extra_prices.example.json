@@ -1,5 +1,5 @@
 {
-  "note": "Copy this to extra_prices.json and add products TCGplayer has no price for. The entry below is made up. Optional fields: number, grade, japanese, korean, estimate (worked out from another price) and asking (no sales found). The last two widen the range.",
+  "note": "Copy this to extra_prices.json and add products TCGplayer has no price for. The entry below is made up. Optional fields: number, grade, japanese, korean, estimate (worked out from another price) and asking (no sales found). The last two widen the range. For a pack, bulk is its [low, high] price when bought by the box.",
   "items": [
     {
       "id": "x1",

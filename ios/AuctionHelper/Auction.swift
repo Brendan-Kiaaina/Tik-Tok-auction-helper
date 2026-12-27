@@ -195,7 +195,7 @@ struct Auction {
         func effect(_ rows: [PricedPrize]) -> Double {
             rows.reduce(0) { $0 + Double($1.prize.left) * ($1.match.high - $1.match.low) }
         }
-        let unsure = pool.filter { $0.match.status == .check }
+        let unsure = pool.filter { $0.match.status == .check || $0.match.high > $0.match.low }
         // Sellers list one product under several titles, so group by the product found.
         let products = Dictionary(grouping: unsure) { $0.match.names }.values
             .sorted { (effect($0), $1[0].prize.title) > (effect($1), $0[0].prize.title) }
@@ -515,8 +515,8 @@ struct Auction {
         }
         let shipping = average { $0.prize.shipping }
         let worth = average { $0.match.price }  // an unknown prize counts as $0
-        let low = average { $0.match.status == .check ? $0.match.low : $0.match.price }
-        let high = average { $0.match.status == .check ? $0.match.high : $0.match.price }
+        let low = average { $0.match.low }
+        let high = average { $0.match.high }
         let cost = price * (1 + tax) + shipping  // TikTok charges none on shipping, going by one order
         let missing = pool.filter { $0.match.status == .unknown }.sorted { $0.prize.left > $1.prize.left }
         let lowBand = Rating.band(low / cost), highBand = Rating.band(high / cost)
@@ -528,9 +528,9 @@ struct Auction {
         let isRough = sales < 3 || (sales < Rating.recent && bandIf(closedAt: recent.min()!) != bandIf(closedAt: recent.max()!))
         // A prize with no price may or may not be worth it, so it only counts at the high end.
         func pays(_ row: PricedPrize, _ value: Double) -> Double { value >= price * (1 + tax) + row.prize.shipping ? 1 : 0 }
-        let chanceLow = average { pays($0, $0.match.status == .check ? $0.match.low : $0.match.price) }
+        let chanceLow = average { pays($0, $0.match.low) }
         let chanceHigh = average {
-            $0.match.status == .unknown ? 1 : pays($0, $0.match.status == .check ? $0.match.high : $0.match.price)
+            $0.match.status == .unknown ? 1 : pays($0, $0.match.high)
         }
         return Rating(band: band, lowBand: lowBand, highBand: highBand, price: price, nextBid: bid, sales: sales,
                       isAboveUsual: sales > 0 && (bid ?? 0) > Self.median(recent.sorted()),

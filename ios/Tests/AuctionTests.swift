@@ -132,6 +132,20 @@ final class AuctionTests: XCTestCase {
         XCTAssertTrue(none.check.summary.contains("unreadable 1"))
     }
 
+    func testDamagedBoxesStartFromTheGoodPrice() {
+        let c = Self.catalog, mint = c.match("Chaos Rising ETB")
+        for (words, off) in [("(DAMAGED)", 15.0), ("(SLIGHT CORNER D", 10), ("(corner ding)", 10), ("(crushed)", 15)] {
+            let m = c.match("Chaos Rising ETB \(words)")
+            XCTAssertEqual(m.names, mint.names)
+            XCTAssertEqual(m.status, .matched)
+            XCTAssertEqual(m.price, mint.price * (100 - off) / 100, accuracy: 0.01)
+        }
+        XCTAssertEqual(c.match("Opened Chaos Rising ETB").status, .check)
+        XCTAssertTrue(c.match("HALF CASE OF SEALED HEAT WAVE KR - 450").why.contains("450 packs"))
+        XCTAssertTrue(c.match("151 POSTER COLLECTION (WONKY TOP LID").why.contains("wonky top lid"))
+        XCTAssertFalse(c.match("PRISMATIC SP COLLECTION").why.contains("taken to mean"))
+    }
+
     // MARK: - Recent spins
 
     /// 100 prizes left: 10 boxes worth more than a bid costs, and 90 packs worth about $2.
@@ -308,7 +322,7 @@ final class AuctionTests: XCTestCase {
         let c = Self.catalog
         let half = c.match("HALF CASE OF INFERNO X -400 (KR)PACKS")
         XCTAssertEqual(half.names, ["Inferno X Booster Pack (Korean Inferno X)"])
-        XCTAssertTrue(half.status == .check && half.low > 400 && half.high < 800)
+        XCTAssertTrue(half.low > 480 && half.high < 645)
         XCTAssertEqual(c.match("MEGA SYMPHONY KR PACK").names, ["Mega Symphonia Booster Pack (Korean Mega Symphonia)"])
         XCTAssertEqual(c.match("Korean Chaos Rising Booster Box").status, .unknown)
         XCTAssertEqual(c.match("З0ТH Celebration ETB").names, c.match("30th Celebration ETB").names)
@@ -544,7 +558,7 @@ final class AuctionTests: XCTestCase {
         XCTAssertEqual(a.poolCount, 69)
         let r = try XCTUnwrap(a.rating)
         XCTAssertEqual(r.missing, [])
-        XCTAssertEqual(r.headline, "Unsure: 72–86¢ back per $1 spent")
+        XCTAssertEqual(r.headline, "Unsure: 71–88¢ back per $1 spent")
         XCTAssertEqual(r.payment, "$28 usual close = $34 with tax and shipping")
         XCTAssertTrue(r.chance.hasSuffix("chance of a prize worth $34 or more"), r.chance)
         XCTAssertTrue(a.warnings[0].hasPrefix("Poor to So-so. Not sure of"), a.warnings[0])

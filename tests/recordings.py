@@ -235,3 +235,22 @@ PHONE_10 = {"available": 144, "closes": [40, 43, 46, 40, 40, 40, 40, 40, 40, 43,
     ("151 Magnet Blind Box", 8, 4.29, ["Collect 151 Puzzle Refrigerator Magnet Blind Box"]),
     ("Gem V4 Pack", 56, 3.99, ["Gem Pack Vol 4 Booster Pack"]),
 ]}
+
+# Eleventh phone test: damaged boxes, a flaw note cut off, and a half case whose title ends before "packs".
+PHONE_11 = {"available": 348, "closes": [15] * 12 + [18, 18, 17, 17, 17, 15, 17, 15, 15, 15], "rows": [
+    ("(ETB) DESTINED RIVALS", 3, 0, ["Destined Rivals Elite Trainer Box"]),
+    ("(ETB) PHANTASMAL FLAMES (DAMAGED)", 1, 0, ["Phantasmal Flames Elite Trainer Box"]),
+    ("(ETB) CHAOS RISING (DAMAGED)", 1, 0, ["Chaos Rising Elite Trainer Box"]),
+    ("MEGA BRAVE KR PACK", 101, 0, ["Mega Brave Booster Pack (Korean Mega Brave)"]),
+    ("MEGA SYMPHONY KR PACK", 69, 0, ["Mega Symphonia Booster Pack (Korean Mega Symphonia)"]),
+    ("PRISMATIC SP COLLECTION", 4, 0, ["Prismatic Evolutions Super-Premium Collection"]),
+    ("30th Celebration ETB", 3, 0, ["30th Celebration Elite Trainer Box"]),
+    ("30th Celebration Poster Collection", 10, 0, ["30th Celebration Poster Collection"]),
+    ("З0ТH Celebration ULTRA PREMIUM COLLECTI", 3, 0, ["30th Celebration Ultra-Premium Collection [Day]"]),
+    ("HEAT WAVE ARENA KR PACK", 103, 0, ["Heat Wave Arena Booster Pack (Korean Heat Wave Arena)"]),
+    ("151 POSTER COLLECTION (SLIGHT CORNER D", 2, 0, ["151 Poster Collection"]),
+    ("GEM 7 BOOSTER BOX", 8, 0, ["Gem Pack Vol 7 Booster Box"]),
+    ("HALF CASE OF SEALED HEAT WAVE KR - 450", 1, 0, ["Heat Wave Arena Booster Pack (Korean Heat Wave Arena)"]),
+    ("PALDEA EVOLVED ETB", 2, 0, ["Paldea Evolved Elite Trainer Box"]),
+    ("ABYSS EYE KR PACK", 37, 0, ["Abyss Eye Booster Pack (Korean Abyss Eye)"]),
+]}

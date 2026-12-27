@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 DETAIL = re.compile(
-    r"([\dOlI,]+)\s*[a-z]{3,5}\W+Prob\w*\W+([\d.,]+)\s*%\W*(?:\$?\s*([\d.,]+)|free)\s*ship", re.I)
+    r"([\dOlI,]+)\s*[a-z]{3,5}\W+Prob\w*\W+([\d.,]+(?:\s\d\d)?)\s*%\W*(?:\$?\s*([\d.,]+)|free)\s*ship", re.I)
 AVAILABLE = re.compile(r"Available\s+([\d,]+)", re.I)
 SOLD = re.compile(r"\bSold\s+([\d,]+)", re.I)
 BID = re.compile(r"\bBid\s*\$\s*([\d,]+(?:\.\d\d)?)", re.I)
@@ -79,7 +79,7 @@ def parse_frame(lines):
         m = DETAIL.search(line)
         if m:
             if title:
-                rows.append(Prize(title, _int(m[1]), float(m[2].replace(",", ".")),
+                rows.append(Prize(title, _int(m[1]), float(re.sub(r"[,\s]", ".", m[2])),
                                   float((m[3] or "0").replace(",", "."))))  # or free
             title = None
         elif re.search(r"[A-Za-z]{2}", line) and not NOT_TITLE.search(line.strip()):

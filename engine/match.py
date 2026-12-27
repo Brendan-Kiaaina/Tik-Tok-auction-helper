@@ -35,6 +35,8 @@ LOOKALIKE = str.maketrans("0158", "oisb")
 CYRILLIC = str.maketrans("завекмнорстухі", "3abekmhopctyxi")
 # "HALF CASE OF INFERNO X -400 (KR)PACKS"
 CASE_OF_PACKS = r"\b(?:half )?case\b(?: of\b)?(.*?)(\d{2,4})\W*((?:kr|korean)?\W*packs?)\b"
+# "HALF CASE OF SEALED HEAT WAVE KR - 450", with the word "packs" cut off. 151 is a set.
+CASE_NUMBER = r"\b(?:half )?case\b(?: of\b)?(.*[a-z].*?)-\s*(?!151\b)(\d{3})\W*$"
 ODD_SETS = {"Jumbo Cards", "World Championship Decks", "Prize Pack Series Cards",
             "Miscellaneous Cards & Products", "Southeast Asia Exclusives", "Deck Exclusives"}
 # Words that change what the product is. If the title lacks one, the plain version is meant.
@@ -50,11 +52,20 @@ SAME = {"box", "collection"}  # sellers use these two for each other
 MYSTERY = r"\b(random|mystery)\b"
 ASIAN = {"cn", "ch", "chinese", "kr", "korean"}
 OPENED = r"opened|unsealed|empty"
-SLIGHT = r"imp|den|scuff|creas|worn|tear|(?:minor|slight|slightly|small) "  # flaws that take 10% off a sealed product, a choice rather than a measurement
-WORN = r"imperf\w*|damag(?!e (?:pump|mover|counter))\w*|dmg|dent(?:s|ed)?|crush\w*|torn|tears?|ripped|creas\w*|scuff\w*|worn|" + OPENED
-# The word itself, with any brackets around it. The end may be cut off, as in "(Imperfec…".
-CONDITION = [rf"\([^()]*?\b((?:(?:minor|slight|slightly|small)\s+)?(?:{WORN}))\b[^()]*(?:\)|$)", r"\((imp\w*|dam\w*|dent?|(?:slight|small|minor)\w*(?: \w+)?)\W*$",
-             rf"\b((?:(?:minor|slight|slightly|small)\s+)?(?:{WORN}))\b"]
+A_BIT = r"(?:minor|slight|slightly|small|tiny|light)\s+"
+PART = r"(?:(?:box|wrap|seal|shrink|plastic|corner|edge)s?\s+)?"
+SLIGHT = rf"imp|den|ding|scuff|scratch|creas|worn|wear|tear|bent|corner|edge|flaw|blemish|{A_BIT}"
+WORN = r"imperf\w*|damag(?!e (?:pump|mover|counter))\w*|dmg|dent(?:s|ed)?|ding(?:s|ed)?|crush\w*|smash\w*|squish\w*|torn|tears?|ripped|" \
+    r"creas\w*|scuff\w*|scratch\w*|worn|flaw\w*|defect\w*|blemish\w*|" + OPENED
+SPOT = r"corners?|edges?|wear|bent|holes?|faded"  # also found in names, so only a flaw in brackets or after "slight"
+# The words themselves, with any brackets around them. The end may be cut off, as in "(Imperfec…" and "(SLIGHT CORNER D".
+CONDITION = [rf"\([^()]*?\b((?:{A_BIT})?{PART}(?:{WORN}))\b[^()]*(?:\)|$)", rf"\(\s*((?:slight|slightly|minor|tiny)\b[^()]*|(?:{A_BIT})?(?:{SPOT})\b[^()]*)(?:\)|$)",
+             r"\((imp\w*|dam\w*|dent?|cru\w*|corn\w*|cre|crea|scu\w*|(?:slight|small|minor)\w*(?: \w+)?)\W*$",
+             rf"\b((?:{A_BIT})?{PART}(?:{WORN}))\b", rf"\b((?:{A_BIT}|w/ ?|with (?:an? )?)(?:{SPOT}))\b(?: \w{{1,3}}$)?"]
+# Price the good version, then take off 10 to 15%. Which of the two is a judgement.
+SLIGHT_OFF, DAMAGED_OFF = 10, 15
+# Not a guess: a seller's display showed the Super-Premium Collection.
+PRISMATIC_SP = r"\b(prismatic (?:evolutions? )?)sp(?= coll)"
 # Short forms that are probably, but not surely, the first reading: pattern, name, first and second reading.
 GUESSES = [(r"\bsp(?= coll)", "Super-Premium", "super premium", "special"),
            (r"\bpkc\b", "Pokemon Center", "pokemon center", " ")]
@@ -247,19 +258,31 @@ class Catalog:
             if said:
                 r = self._any_language((title[:said.start()] + " " + title[said.end():]).strip())
                 return self._worn(r, title, said[1].lower())
-        return self._any_language(title)
+        r = self._any_language(title)
+        note = re.search(r"\(([A-Za-z ,.'&-]+)(?:\)|$)", title)
+        if r.status != "unknown" or not note or set(tokens(note[1])) & (TYPES | ASIAN | VERSIONS | {"japanese", "jp", "lot"}):
+            return r
+        # The note is in words this does not know, so price the product without it, and say so.
+        r = self._any_language((title[:note.start()] + " " + title[note.end():]).strip())
+        r.title = title
+        if r.status != "unknown":
+            r.low = round(r.low * (100 - DAMAGED_OFF) / 100, 2)
+            r.why = ". ".join(filter(None, [f'Priced without the words "{note[1].strip().lower()}"', r.why if r.status == "check" else ""]))
+            r.status = "check"
+        return r
 
     @staticmethod
     def _worn(r, title, word):
-        """Market prices are for good condition. A slightly flawed box is taken as worth 10% less.
-        Worse damage, and any flaw on a single card, gets a range that reaches lower."""
+        """Market prices are for good condition. A flawed sealed product is taken as worth 10 or 15% less.
+        An opened one, and any flaw on a single card, can cost far more, so those get a range that reaches lower."""
         r.title = title
         if r.status == "unknown":
             return r
-        opened = re.match(OPENED, word)
-        if r.sealed and re.match(SLIGHT, word):
-            why = f'10% taken off because the title says "{word}". The 10% is an assumption'
-            r.low, r.high, r.price = (round(x * 0.9, 2) for x in (r.low, r.high, r.price))
+        opened, word = re.search(OPENED, word), word.strip()
+        if r.sealed and not opened:
+            off = SLIGHT_OFF if re.match(SLIGHT, word) else DAMAGED_OFF
+            why = f'{off}% taken off because the title says "{word}". The {off}% is an assumption'
+            r.low, r.high, r.price = (round(x * (100 - off) / 100, 2) for x in (r.low, r.high, r.price))
         else:
             part, name = (0.1, "a tenth") if opened else (0.5, "half")
             why = f'Title says "{word}", assumed to be worth {name} to all of the usual price'
@@ -269,6 +292,7 @@ class Catalog:
         return r
 
     def _any_language(self, title):
+        title = re.sub(PRISMATIC_SP, r"\1super premium", title, flags=re.I)
         for pattern, name, first, second in GUESSES:
             said = re.search(pattern, title, re.I)
             if not said:
@@ -319,9 +343,11 @@ class Catalog:
             if m[2]:  # "(2X UPC LOT) ... BUNDLE" names the lot twice
                 text = re.sub(r"\bbu(n(d(l(e)?)?)?)?$", "", text.strip())
         packs = re.search(CASE_OF_PACKS, text)
+        cut_case = None if packs or TYPES & set(tokens(text)) - {"case"} else re.search(CASE_NUMBER, text)
+        packs = packs or cut_case
         if packs:  # sold by the case, so price it by the number of packs
             times *= int(packs[2])
-            text = text.replace(packs[0], f"{packs[1]} {packs[3]}")
+            text = text.replace(packs[0], f"{packs[1]} {'pack' if cut_case else packs[3]}")
         g = re.search(r"\b(psa|cgc|bgs|sgc)\s*(10|[1-9](?:\.5)?)\b", text)
         grade = f"{g[1]} {g[2]}".upper() if g else None
         if g:
@@ -406,8 +432,12 @@ class Catalog:
             near = [i for s, i in scored if s >= best - 0.2 and i not in top]
         r = self._result(title, top, near, times, truncated, best, tok, others)
         if packs:
-            why = f"Counted as {packs[2]} packs, as the title says"
-            r.status, r.why = "check", ". ".join(filter(None, [why, r.why if r.status == "check" else ""]))
+            why = f"Counted as {packs[2]} packs"
+            if top[0].get("bulk"):  # that many packs cost what the boxes cost, not the single-pack price
+                r.low, r.high = (round(x * times, 2) for x in top[0]["bulk"])
+                r.price, r.status, r.why = round((r.low + r.high) / 2, 2), "matched", ""
+                why += ", at the price per pack of a box"
+            r.why = ". ".join(filter(None, [why, r.why if r.status == "check" else ""]))
         if partly:
             r.status, r.why = "check", ". ".join(filter(None, [r.why if r.status == "check" else "", "Some versions have no price"]))
         return r

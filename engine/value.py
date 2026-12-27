@@ -119,7 +119,7 @@ def rate(pool, bid, closes=(), tax=0.0):
     price = close[0] if close else bid
     left = sum(s.left for s in pool)
     ship, worth = mean(pool, "shipping"), mean(pool)
-    low, high = (sum(s.left * (getattr(s, end) if s.status == "check" else s.price) for s in pool) / left
+    low, high = (sum(s.left * getattr(s, end) for s in pool) / left
                  for end in ("low", "high"))
     cost = total_cost(price, ship, tax)
     good = BANDS[1][0]
@@ -132,7 +132,7 @@ def rate(pool, bid, closes=(), tax=0.0):
     sales = min(len(closes), RECENT)
     # A prize with no price may or may not be worth it, so it only counts at the high end.
     pays = [sum(s.left for s in pool if (s.status == "unknown" and end == "high") or
-                (getattr(s, end) if s.status == "check" else s.price) >= total_cost(price, s.shipping, tax)) / left
+                getattr(s, end) >= total_cost(price, s.shipping, tax)) / left
             for end in ("low", "high")]
     missing = [s.title for s in sorted(pool, key=lambda s: -s.left) if s.status == "unknown"]
     return Rating(band, ends, price, bid, sales, bool(sales) and bid > statistics.median(closes[:RECENT]), cost, low, high, *pays,

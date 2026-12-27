@@ -8,7 +8,7 @@ import pytest
 from engine.match import Catalog
 from engine.parse import Prize, complete, join_sold, parse_frame, parse_sold, stitch, total_available
 from engine.value import Slot, advise, headline, likely_close, mean, moment, rate, slots
-from tests.recordings import AUCTION_B, AUCTION_A, AUCTION_A_LATE, PHONE, PHONE_2, PHONE_4, PHONE_5, PHONE_6, PHONE_7, PHONE_8, PHONE_9, PHONE_10, AUCTION_C
+from tests.recordings import AUCTION_B, AUCTION_A, AUCTION_A_LATE, PHONE, PHONE_2, PHONE_4, PHONE_5, PHONE_6, PHONE_7, PHONE_8, PHONE_9, PHONE_10, PHONE_11, AUCTION_C
 
 DATA = pathlib.Path(__file__).parent.parent / "data"
 SNAPSHOT = datetime.date(2026, 12, 22)
@@ -309,10 +309,21 @@ def test_slightly_flawed_boxes_are_ten_percent_off(catalog):
     assert unsure.status == "check" and "10%" in unsure.why and "eBay" in unsure.why
 
 
-def test_worse_damage_is_unsure(catalog):
-    mint = catalog.match("30th Celebration UPC [Day]")
-    m = catalog.match("Damaged 30th Celebration UPC [Day]")
-    assert m.status == "check" and m.low < m.price < m.high == mint.price
+@pytest.mark.parametrize("words,off", [("(DAMAGED)", 15), ("(DAM", 15), ("(crushed)", 15), ("with a hole", 15), ("(SLIGHT CORNER D", 10), ("(corner ding)", 10),
+                                       ("SLIGHT CORNER DAMAGE", 10), ("(light wear)", 10), ("(Minor box flaws)", 10), ("(slight damage)", 10)])
+def test_flawed_boxes_are_ten_or_fifteen_percent_off(catalog, words, off):
+    mint, m = catalog.match("Chaos Rising ETB"), catalog.match(f"Chaos Rising ETB {words}")
+    assert m.names == mint.names and m.status == "matched" and f"{off}% taken off" in m.why
+    assert m.price == m.low == m.high == pytest.approx(mint.price * (100 - off) / 100, abs=0.01)
+
+
+def test_unknown_notes_are_set_aside(catalog):
+    m = catalog.match("151 POSTER COLLECTION (WONKY TOP LID")
+    assert m.names == catalog.match("151 Poster Collection").names and m.status == "check" and "wonky" in m.why
+    assert catalog.match("Chaos Rising Booster Box (KR)").status == "unknown"  # a language is not a flaw
+
+
+def test_opened_boxes_and_flawed_cards_are_unsure(catalog):
     assert catalog.match("Opened Chaos Rising ETB").low < 10
     assert catalog.match("Imperfect Pikachu 173/165").status == "check"  # condition matters more on a single card
     assert "Title says" not in catalog.match("Damage Pump 156/196").why
@@ -343,8 +354,8 @@ def test_free_shipping_is_read_as_zero():
 def test_free_shipping_auction_prices(catalog, title, _, name):
     m = catalog.match(title)
     if "KR" in title:
-        assert m.status == "check" and "400 packs" in m.why and m.names == ["Inferno X Booster Pack (Korean Inferno X)"]
-        assert m.low < 450 and m.high > 640  # one pack is worth $1.23 to $1.60, going by box prices
+        assert "400 packs" in m.why and m.names == ["Inferno X Booster Pack (Korean Inferno X)"]
+        assert 480 < m.low < m.high < 645  # $1.23 to $1.60 a pack, going by box prices
     else:
         assert m.status == "matched" and m.names[0].startswith(name + " (")
         full = catalog.match(name).price
@@ -367,9 +378,10 @@ def test_look_alike_letters(catalog):
     assert len(m.names) == 2 and m.low < 330 < 340 < m.high
 
 
-def test_sp_collection_is_a_flagged_guess(catalog):
+def test_sp_collection(catalog):
     m, sure = catalog.match("PRISMATIC SP COLLECTION"), catalog.match("Prismatic Evolutions SPC")
-    assert m.names == sure.names and m.price == sure.price and m.status == "check" and m.low < 100
+    assert (m.names, m.low, m.high) == (sure.names, sure.low, sure.high)  # seen on the seller's display
+    assert '"SP" taken to mean' in catalog.match("Lost Origin SP Collection").why  # a guess for other sets
 
 
 def test_ninth_phone_auction(catalog):
@@ -407,3 +419,17 @@ def test_shipping_read_on_its_own_line():
         assert [(r.title, r.left, r.shipping) for r in parse_frame(lines)] == want
     # No shipping text: left out, not counted as free, and the next row keeps its own title.
     assert [r.title for r in parse_frame(["Gem V4 Pack", a, "Eevee 188/167", "1 left. Probability: 0.22%, Free shipping"])] == ["Eevee 188/167"]
+
+
+def test_eleventh_phone_auction(catalog):
+    for title, _, _, want in PHONE_11["rows"]:
+        assert catalog.match(title).names[0].startswith(want[0]), title
+    case = catalog.match("HALF CASE OF SEALED HEAT WAVE KR - 450")
+    assert "450 packs" in case.why and 600 < case.low < case.high < 700  # 450 is the pack count
+    assert catalog.match("CASE OF SCARLET VIOLET - 151").names[0].startswith("151")  # a set, not 151 packs
+    r = rate(pool_of(PHONE_11, catalog), 15, PHONE_11["closes"], tax=0.08)
+    assert r.missing == [] and 0.75 < r.back_low < r.back_high < 1
+
+
+def test_percentage_without_its_point():
+    assert [(r.left, r.probability) for r in parse_frame(["MEGA BRAVE KR PACK", "101 left. Probability: 29 02%, Free shipping"])] == [(101, 29.02)]

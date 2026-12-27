@@ -74,7 +74,7 @@ that are gone do change what is left. The rating already counts that, so a run o
   unsure, and 2% were wrong with no warning. Single cards are the weakest part.
 
 The stress-test titles are made up by rules, so those scores are a guide, not real-world accuracy. The rating bands,
-the 25% margin on uncertain prices and the 10% taken off slightly damaged boxes are judgement calls, not measurements.
+the 25% margin on uncertain prices and the 10 to 15% taken off damaged boxes are judgement calls, not measurements.
 
 ## Concepts applied
 

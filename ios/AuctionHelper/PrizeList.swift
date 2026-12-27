@@ -120,7 +120,7 @@ struct PrizeList {
     var counted: Int { prizes.reduce(0) { $0 + $1.left } }
     var isComplete: Bool { available != nil && counted == available }
 
-    private static let detail = #/([\dOlI,]+)\s*[a-z]{3,5}\W+Prob\w*\W+([\d.,]+)\s*%\W*(?:([\d.,]+)|free)\s*ship/#.ignoresCase()
+    private static let detail = #/([\dOlI,]+)\s*[a-z]{3,5}\W+Prob\w*\W+([\d.,]+(?:\s\d\d)?)\s*%\W*(?:([\d.,]+)|free)\s*ship/#.ignoresCase()
     private static let availableCount = #/Available\s+([\d,]+)/#.ignoresCase()
     // Text around the list, and every line of this app's own window, which is on the screen too.
     private static let notTitle = #/^(available|sold \d|bid for a chance|the available|no more items|learn more|next bid|(great|good|so-so|poor|unsure|unknown|unclear):|(great|good|so-so|poor) (to|even)\b|[<\d–-]+% chance|\$\d+ (usual|next)|bid up to|no (surely )?good bid|no past sales|not sure of|good only|open (the|it)|then scroll|read \d+ of|keep scrolling|new auction|not reading|open auction|scroll the|whole list read|now tap|tap sold|reopen|\d+ sales? missed|last \d+ spins|usual close|uses the|can.?t read|move this window|costs \$|worth \$)/#.ignoresCase()
@@ -191,7 +191,7 @@ struct PrizeList {
         for line in lines {
             if let m = line.firstMatch(of: detail) {
                 if let t = title, let left = number(m.1),
-                   let probability = Double(m.2.replacingOccurrences(of: ",", with: ".")),
+                   let probability = Double(m.2.replacing(#/[,\s]/#, with: ".")),
                    let shipping = m.3.map({ Double($0.replacingOccurrences(of: ",", with: ".")) }) ?? 0 {  // free
                     out.append(Prize(title: t, left: left, probability: probability, shipping: shipping))
                 }

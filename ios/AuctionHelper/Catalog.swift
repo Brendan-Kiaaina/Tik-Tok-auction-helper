@@ -40,6 +40,7 @@ final class Catalog {
         var asking: Bool?          // a shop's price, not a sale
         let japanese, korean: Bool?
         let estimate: Bool?        // worked out from the price of a whole box
+        let bulk: [Double]?        // low and high price per pack when bought by the box
         var listing: Double?       // the cheapest one for sale
         var hasPrice: Bool { high > 0 }  // products without one are kept so their titles do not match another
     }
@@ -144,13 +145,25 @@ final class Catalog {
     private static let kinds = words("gx vmax vstar")  // a GX box is never a VMAX box
     private static let cut = 33  // phones drop the end of titles about this long, often without a "…"
     private static let opened = "opened|unsealed|empty"
-    private static let slight = "imp|den|scuff|creas|worn|tear|(?:minor|slight|slightly|small) "  // flaws that take 10% off a sealed product
-    private static let flaw = #"imperf\w*|damag(?!e (?:pump|mover|counter))\w*|dmg|dent(?:s|ed)?|crush\w*|torn|tears?|ripped|creas\w*|scuff\w*|worn|"# + opened
-    /// The word itself, with any brackets around it. The end may be cut off, as in "(Imperfec…".
+    private static let aBit = #"(?:minor|slight|slightly|small|tiny|light)\s+"#
+    private static let part = #"(?:(?:box|wrap|seal|shrink|plastic|corner|edge)s?\s+)?"#
+    private static let slight = "imp|den|ding|scuff|scratch|creas|worn|wear|tear|bent|corner|edge|flaw|blemish|" + aBit
+    private static let flaw = #"imperf\w*|damag(?!e (?:pump|mover|counter))\w*|dmg|dent(?:s|ed)?|ding(?:s|ed)?|crush\w*|smash\w*|squish\w*|torn|tears?|ripped|"#
+        + #"creas\w*|scuff\w*|scratch\w*|worn|flaw\w*|defect\w*|blemish\w*|"# + opened
+    private static let spot = "corners?|edges?|wear|bent|holes?|faded"  // also found in names, so only a flaw in brackets or after "slight"
+    /// The words themselves, with any brackets around them. The end may be cut off, as in "(Imperfec…" and "(SLIGHT CORNER D".
     private static let condition = [
-        #"(?i)\([^()]*?\b((?:(?:minor|slight|slightly|small)\s+)?(?:"# + flaw + #"))\b[^()]*(?:\)|$)"#, #"(?i)\((imp\w*|dam\w*|dent?|(?:slight|small|minor)\w*(?: \w+)?)\W*$"#,
-        #"(?i)\b((?:(?:minor|slight|slightly|small)\s+)?(?:"# + flaw + #"))\b"#,
+        #"(?i)\([^()]*?\b((?:\#(aBit))?\#(part)(?:\#(flaw)))\b[^()]*(?:\)|$)"#,
+        #"(?i)\(\s*((?:slight|slightly|minor|tiny)\b[^()]*|(?:\#(aBit))?(?:\#(spot))\b[^()]*)(?:\)|$)"#,
+        #"(?i)\((imp\w*|dam\w*|dent?|cru\w*|corn\w*|cre|crea|scu\w*|(?:slight|small|minor)\w*(?: \w+)?)\W*$"#,
+        #"(?i)\b((?:\#(aBit))?\#(part)(?:\#(flaw)))\b"#, #"(?i)\b((?:\#(aBit)|w/ ?|with (?:an? )?)(?:\#(spot)))\b(?: \w{1,3}$)?"#,
     ]
+    // Price the good version, then take off 10 to 15%. Which of the two is a judgement.
+    private static let slightOff = 10, damagedOff = 15
+    // Not a guess: a seller's display showed the Super-Premium Collection.
+    private static let prismaticSP = #"(?i)\b(prismatic (?:evolutions? )?)sp(?= coll)"#
+    // "HALF CASE OF SEALED HEAT WAVE KR - 450", with the word "packs" cut off. 151 is a set.
+    private static let caseNumber = #"\b(?:half )?case\b(?: of\b)?(.*[a-z].*?)-\s*(?!151\b)(\d{3})\W*$"#
     /// Short forms that are probably, but not surely, the first reading: pattern, name, first and second reading.
     private static let guesses = [
         (#"(?i)\bsp(?= coll)"#, "Super-Premium", "super premium", "special"),
@@ -277,21 +290,34 @@ final class Catalog {
                 return worn(anyLanguage(rest), word)
             }
         }
-        return anyLanguage(title)
+        let r = anyLanguage(title)
+        let known = Self.types.union(Self.versions).union(Self.words("cn ch chinese kr korean japanese jp lot"))
+        guard r.status == .unknown, let note = title.first(#"\(([A-Za-z ,.'&-]+)(?:\)|$)"#), let words = note[1],
+              known.isDisjoint(with: Self.tokens(words)) else { return r }
+        // The note is in words this does not know, so price the product without it, and say so.
+        var plain = anyLanguage(title.replacingFirst(note[0]!, " ").trimmingCharacters(in: .whitespaces))
+        guard plain.status != .unknown else { return plain }
+        plain.low *= Double(100 - Self.damagedOff) / 100
+        plain.why = (["Priced without the words \"\(words.trimmingCharacters(in: .whitespaces).lowercased())\""]
+            + (plain.status == .check ? [plain.why] : [])).joined(separator: ". ")
+        plain.status = .check
+        return plain
     }
 
-    /// Market prices are for good condition. A slightly flawed box is taken as worth 10% less.
-    /// Worse damage, and any flaw on a single card, gets a range that reaches lower.
+    /// Market prices are for good condition. A flawed sealed product is taken as worth 10 or 15% less.
+    /// An opened one, and any flaw on a single card, can cost far more, so those get a range that reaches lower.
     private func worn(_ match: PriceMatch, _ word: String) -> PriceMatch {
         guard match.status != .unknown else { return match }
         var r = match, notes: [String]
-        if r.isSealed, word.first("^(?:\(Self.slight))") != nil {
-            notes = ["10% taken off because the title says \"\(word)\". The 10% is an assumption"]
-            r.low *= 0.9
-            r.high *= 0.9
-            r.price *= 0.9
+        let isOpened = word.first(Self.opened) != nil, word = word.trimmingCharacters(in: .whitespaces)
+        if r.isSealed, !isOpened {
+            let off = word.first("^(?:\(Self.slight))") != nil ? Self.slightOff : Self.damagedOff
+            notes = ["\(off)% taken off because the title says \"\(word)\". The \(off)% is an assumption"]
+            let keep = Double(100 - off) / 100
+            r.low *= keep
+            r.high *= keep
+            r.price *= keep
         } else {
-            let isOpened = word.first("^(?:\(Self.opened))") != nil
             let part = isOpened ? 0.1 : 0.5
             notes = ["Title says \"\(word)\", assumed to be worth \(isOpened ? "a tenth" : "half") to all of the usual price"]
             r.low *= part
@@ -304,6 +330,7 @@ final class Catalog {
     }
 
     private func anyLanguage(_ title: String) -> PriceMatch {
+        let title = title.replacing(Self.prismaticSP, "$1super premium")
         for (pattern, name, first, second) in Self.guesses {
             guard let said = title.first(pattern)?[0] else { continue }
             var r = anyLanguage(title.replacingFirst(said, first))
@@ -363,10 +390,12 @@ final class Catalog {
                 text = text.trimmingCharacters(in: .whitespaces).replacing(#"\bbu(n(d(l(e)?)?)?)?$"#, "")
             }
         }
-        let packs = text.first(Self.caseOfPacks)
+        var packs = text.first(Self.caseOfPacks)
+        let isCut = packs == nil && Self.types.intersection(Self.tokens(text)).isSubset(of: ["case"])
+        if isCut { packs = text.first(Self.caseNumber) }
         if let packs {  // sold by the case, so price it by the number of packs
             times *= Int(packs[2]!) ?? 1
-            text = text.replacingFirst(packs[0]!, "\(packs[1]!) \(packs[3]!)")
+            text = text.replacingFirst(packs[0]!, "\(packs[1]!) \(isCut ? "pack" : packs[3]!)")
         }
         var grade: String?
         if let g = text.first(#"\b(psa|cgc|bgs|sgc)\s*(10|[1-9](?:\.5)?)\b"#) {
@@ -462,8 +491,15 @@ final class Catalog {
         var r = result(top, near, Double(times), cutOff)
         doubt(&r, top, others.prefix(3).filter { $0.score >= best - 0.15 }.map(\.item), Double(times), best, Set(tok))
         if let packs {
-            r.why = (["Counted as \(packs[2]!) packs, as the title says"] + (r.status == .check ? [r.why] : [])).joined(separator: ". ")
-            r.status = .check
+            var why = "Counted as \(packs[2]!) packs"
+            if let bulk = top[0].bulk {  // that many packs cost what the boxes cost, not the single-pack price
+                r.low = bulk[0] * Double(times)
+                r.high = bulk[1] * Double(times)
+                r.price = (r.low + r.high) / 2
+                r.status = .matched
+                why += ", at the price per pack of a box"
+            }
+            r.why = r.status == .check ? "\(why). \(r.why)" : why
         }
         if isPartlyPriced {
             r.why = (r.status == .check ? [r.why] : []).joined() + (r.status == .check ? ". " : "") + "Some versions have no price"
