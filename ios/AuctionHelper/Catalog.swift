@@ -41,6 +41,7 @@ final class Catalog {
         let japanese, korean: Bool?
         let estimate: Bool?        // worked out from the price of a whole box
         let bulk: [Double]?        // low and high price per pack when bought by the box
+        let often: Bool?           // a graded card that sells about daily
         var listing: Double?       // the cheapest one for sale
         var hasPrice: Bool { high > 0 }  // products without one are kept so their titles do not match another
     }
@@ -129,6 +130,7 @@ final class Catalog {
         (#"\bpkc\b"#, "pokemon center"),
         (#"\bfirst partner box\b"#, "first partner illustration collection"),
         (#"\bm (?=\w+[ -]ex\b)"#, "mega "), (#"\bcoin sets?\b"#, "coinset"),
+        (#"\bfur\b"#, "futuristic rare"), (#"\bgold star\b"#, "star"),
         (#"\bkr\b"#, "korean"), (#"\bsymphony\b"#, "symphonia"),
         (#"\bsleeves?\b"#, "sleeved"), (#"\b30(th)? anniv\w*"#, "30th celebration"),
     ]
@@ -164,6 +166,12 @@ final class Catalog {
     private static let prismaticSP = #"(?i)\b(prismatic (?:evolutions? )?)sp(?= coll)"#
     // "HALF CASE OF SEALED HEAT WAVE KR - 450", with the word "packs" cut off. 151 is a set.
     private static let caseNumber = #"\b(?:half )?case\b(?: of\b)?(.*[a-z].*?)-\s*(?!151\b)(\d{3})\W*$"#
+    /// Readings that are likely but not certain: pattern, what replaces it, and what to say about it.
+    private static let readings = [
+        (#"(?i)^\W*O\s+(?=[A-Za-z])"#, "", "Ignored a stray \"O\" in front"),
+        (#"(?i)\b(?:upc|spc|etb|ultra premium collection|super premium collection|elite trainer box)\s+promo?\s*$"#, "promo",
+         "Taken to be the promo card from the box, not the box"),
+    ]
     /// Short forms that are probably, but not surely, the first reading: pattern, name, first and second reading.
     private static let guesses = [
         (#"(?i)\bsp(?= coll)"#, "Super-Premium", "super premium", "special"),
@@ -171,7 +179,7 @@ final class Catalog {
     ]
     private static let japanese = #"\b(jp|jpn|jap|japan|japanese)\b"#
     private static let filler = words("""
-        the a of and with random lot sealed raw nm ch chinese english en pokemon tcg mega evolution promo card sv me mar
+        the a of and with random lot sealed raw nm ch chinese english en pokemon tcg mega evolution promo card sv me mar holo
         """)
     // Cyrillic letters that look like Latin ones. The phone sometimes reads "30TH" with them.
     private static let cyrillic = Dictionary(uniqueKeysWithValues: zip("завекмнорстухі", "3abekmhopctyxi"))
@@ -331,6 +339,15 @@ final class Catalog {
 
     private func anyLanguage(_ title: String) -> PriceMatch {
         let title = title.replacing(Self.prismaticSP, "$1super premium")
+        for (pattern, to, note) in Self.readings {
+            let plain = title.replacing(pattern, to)
+            guard plain != title else { continue }
+            var r = anyLanguage(plain)
+            guard r.status != .unknown else { return r }
+            r.why = ((r.status == .check && !r.why.isEmpty ? [r.why] : []) + [note]).joined(separator: ". ")
+            r.status = .check
+            return r
+        }
         for (pattern, name, first, second) in Self.guesses {
             guard let said = title.first(pattern)?[0] else { continue }
             var r = anyLanguage(title.replacingFirst(said, first))
@@ -574,11 +591,12 @@ final class Catalog {
                        : "Shop asking prices, few or no sales found")
         }
         if first.estimate == true { why.append("Worked out from box prices") }
-        if first.grade != nil { why.append("Graded cards often have few sales") }
+        let isRare = first.grade != nil && first.often != true  // some graded cards sell every day
+        if isRare { why.append("Graded cards often have few sales") }
         if let missing { why.append("No price for the \(missing) version") }
         let isOld = !r.date.isEmpty && r.date < oldest
         if isOld { why.append("Price is from \(r.date)") }
-        if isOld || missing != nil || first.asking == true || first.estimate == true || first.grade != nil {
+        if isOld || missing != nil || first.asking == true || first.estimate == true || isRare {
             r.low = min(r.low, r.price * (1 - Self.margin))
             r.high = max(r.high, r.price * (1 + Self.margin))
         }

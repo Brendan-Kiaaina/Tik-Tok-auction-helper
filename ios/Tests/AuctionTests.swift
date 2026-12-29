@@ -606,6 +606,18 @@ final class AuctionTests: XCTestCase {
     func testMissedSalesAreNoticed() {
         XCTAssertEqual(auction([card(143, "Bid $1"), list, card(140, "Bid $1")]).missed, 3)
     }
+
+    func testGradedCardsAndLikelyReadings() throws {
+        let want = ["MEW 30TH FUR #158": "Mew ex - 158/128", "O MEW EX #232": "Mew ex - 232/091",
+                    "SEALED UMBREON EX 30TH UPC PROM": "Umbreon ex - 110", "PSA 1 GOLD STAR MEW #101": "Mew Star",
+                    "PSA 1 GOLD STAR VAPOREON # 102": "Vaporeon Star", "PSA 7 MEW EX HOLO #100": "Mew ex (EX Holon Phantoms)",
+                    "PSA 10 SYLVEON VMAX #212": "Sylveon VMAX", "PSA 10 ESPEON VMAX #270": "Espeon VMAX"]
+        for (title, name) in want {
+            let m = Self.catalog.match(title)
+            XCTAssert(m.names.first?.hasPrefix(name) == true, "\(title): \(m.names)")
+        }
+        XCTAssertEqual(Self.catalog.match("PSA 9 GOLD STAR MEW #101").status, .unknown)
+    }
 }
 
 /// Reading the prize list from the screen. These need no prices.

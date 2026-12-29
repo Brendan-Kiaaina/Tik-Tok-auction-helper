@@ -26,10 +26,11 @@ PHRASES = [
     (r"\bpkc\b", "pokemon center"),
     (r"\bfirst partner box\b", "first partner illustration collection"),
     (r"\bm (?=\w+[ -]ex\b)", "mega "), (r"\bcoin sets?\b", "coinset"), (r"\b30(th)? anniv\w*", "30th celebration"), (r"\bsleeves?\b", "sleeved"),
+    (r"\bfur\b", "futuristic rare"), (r"\bgold star\b", "star"),
     (r"\bkr\b", "korean"), (r"\bsymphony\b", "symphonia"),
 ]
 TYPES = {"box", "pack", "bundle", "tin", "blister", "display", "case", "collection", "deck", "coinset"}
-ABBREVIATIONS = set("etb etbs spc upc bwr sir ir aa cc fa pc psa cgc bgs sgc lot random day night vol volume mar".split())
+ABBREVIATIONS = set("etb etbs spc upc bwr sir ir fur aa cc fa pc psa cgc bgs sgc lot random day night vol volume mar".split())
 LOOKALIKE = str.maketrans("0158", "oisb")
 # Cyrillic letters that look like Latin ones. The phone sometimes reads "30TH" with them.
 CYRILLIC = str.maketrans("завекмнорстухі", "3abekmhopctyxi")
@@ -66,12 +67,16 @@ CONDITION = [rf"\([^()]*?\b((?:{A_BIT})?{PART}(?:{WORN}))\b[^()]*(?:\)|$)", rf"\
 SLIGHT_OFF, DAMAGED_OFF = 10, 15
 # Not a guess: a seller's display showed the Super-Premium Collection.
 PRISMATIC_SP = r"\b(prismatic (?:evolutions? )?)sp(?= coll)"
+# Readings that are likely but not certain: pattern, what replaces it, and what to say about it.
+READINGS = [(r"^\W*O\s+(?=[A-Za-z])", "", 'Ignored a stray "O" in front'),
+            (r"\b(?:upc|spc|etb|ultra premium collection|super premium collection|elite trainer box)\s+promo?\s*$", "promo",
+             "Taken to be the promo card from the box, not the box")]
 # Short forms that are probably, but not surely, the first reading: pattern, name, first and second reading.
 GUESSES = [(r"\bsp(?= coll)", "Super-Premium", "super premium", "special"),
            (r"\bpkc\b", "Pokemon Center", "pokemon center", " ")]
 VERSIONS = {"case", "display", "jumbo", "sleeved", "half", "center", "stamped"}
 FILLER = {"the", "a", "of", "and", "with", "random", "lot", "sealed", "raw", "nm", "ch", "chinese",
-          "english", "en", "pokemon", "tcg", "mega", "evolution", "promo", "card", "sv", "me", "mar"}
+          "english", "en", "pokemon", "tcg", "mega", "evolution", "promo", "card", "sv", "me", "mar", "holo"}
 
 
 def fold(s):
@@ -293,6 +298,15 @@ class Catalog:
 
     def _any_language(self, title):
         title = re.sub(PRISMATIC_SP, r"\1super premium", title, flags=re.I)
+        for pattern, to, note in READINGS:
+            plain = re.sub(pattern, to, title, flags=re.I)
+            if plain != title:
+                r = self._any_language(plain)
+                if r.status != "unknown":
+                    r.why = ". ".join(filter(None, [r.why if r.status == "check" else "", note]))
+                    r.status = "check"
+                r.title = title
+                return r
         for pattern, name, first, second in GUESSES:
             said = re.search(pattern, title, re.I)
             if not said:
@@ -488,14 +502,15 @@ class Catalog:
                        else "Shop asking prices, few or no sales found")
         if first.get("estimate"):
             why.append("Worked out from box prices")
-        if first.get("grade"):
+        rare = first.get("grade") and not first.get("often")  # some graded cards sell every day
+        if rare:
             why.append("Graded cards often have few sales")
         if missing:
             why.append(f"No price for the {missing[0]} version")
         old = bool(r.date) and (self.today - datetime.date.fromisoformat(r.date)).days > self.OLD
         if old:
             why.append(f"Price is from {r.date}")
-        if old or missing or any(first.get(k) for k in ("asking", "estimate", "grade")):
+        if old or missing or rare or first.get("asking") or first.get("estimate"):
             r.low = min(r.low, round(r.price * (1 - self.MARGIN), 2))
             r.high = max(r.high, round(r.price * (1 + self.MARGIN), 2))
         if r.other and max(r.price, r.other["price"]) > self.DISAGREE * min(r.price, r.other["price"]):

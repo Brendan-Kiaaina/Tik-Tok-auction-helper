@@ -1,5 +1,5 @@
 {
-  "note": "Copy this to extra_prices.json and add products TCGplayer has no price for. The entry below is made up. Optional fields: number, grade, japanese, korean, estimate (worked out from another price) and asking (no sales found). The last two widen the range. For a pack, bulk is its [low, high] price when bought by the box.",
+  "note": "Copy this to extra_prices.json and add products TCGplayer has no price for. The entry below is made up. Optional fields: number, grade, japanese, korean, estimate (worked out from another price) and asking (no sales found). The last two widen the range. For a pack, bulk is its [low, high] price when bought by the box. For a graded card, often means it sells about daily, so it gets no extra margin.",
   "items": [
     {
       "id": "x1",

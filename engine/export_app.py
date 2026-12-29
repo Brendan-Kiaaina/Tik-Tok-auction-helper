@@ -21,7 +21,7 @@ def main(path):
         "number": i["num"], "grade": i.get("grade"), "type": i["type"], "words": sorted(i["name_tok"]),
         "more": sorted(i["all_tok"] - i["name_tok"]), "promo": i["rarity"] == "Promo",
         "odd": i["set"] in ODD_SETS and not i["sealed"],
-        **{k: i[k] for k in ("other", "asking", "estimate", "listing", "japanese", "korean", "bulk") if i.get(k)},
+        **{k: i[k] for k in ("other", "asking", "estimate", "listing", "japanese", "korean", "bulk", "often") if i.get(k)},
         # The app dates TCGplayer prices itself, as it refreshes them.
         **({} if isinstance(i["id"], int) else {"date": i["date"]}),
         **({} if i["source"] == "TCGplayer market price" else {"source": i["source"]}),

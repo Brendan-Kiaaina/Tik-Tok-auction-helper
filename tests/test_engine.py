@@ -8,7 +8,7 @@ import pytest
 from engine.match import Catalog
 from engine.parse import Prize, complete, join_sold, parse_frame, parse_sold, stitch, total_available
 from engine.value import Slot, advise, headline, likely_close, mean, moment, rate, slots
-from tests.recordings import AUCTION_B, AUCTION_A, AUCTION_A_LATE, PHONE, PHONE_2, PHONE_4, PHONE_5, PHONE_6, PHONE_7, PHONE_8, PHONE_9, PHONE_10, PHONE_11, AUCTION_C
+from tests.recordings import AUCTION_B, AUCTION_A, AUCTION_A_LATE, PHONE, PHONE_2, PHONE_4, PHONE_5, PHONE_6, PHONE_7, PHONE_8, PHONE_9, PHONE_10, PHONE_11, PHONE_12, AUCTION_C
 
 DATA = pathlib.Path(__file__).parent.parent / "data"
 SNAPSHOT = datetime.date(2026, 12, 22)
@@ -433,3 +433,15 @@ def test_eleventh_phone_auction(catalog):
 
 def test_percentage_without_its_point():
     assert [(r.left, r.probability) for r in parse_frame(["MEGA BRAVE KR PACK", "101 left. Probability: 29 02%, Free shipping"])] == [(101, 29.02)]
+
+
+def test_twelfth_phone_auction(catalog):
+    for title, _, _, want in PHONE_12["rows"]:
+        assert catalog.match(title).names[0].startswith(want[0]), title
+    for title, note in (("O MEW EX #232", 'stray "O"'), ("SEALED UMBREON EX 30TH UPC PROM", "promo card")):
+        m = catalog.match(title)
+        assert m.status == "check" and note in m.why
+    assert catalog.match("PSA 9 GOLD STAR MEW #101").status == "unknown"  # another grade is another price
+    assert "Ultra-Premium" in catalog.match("30TH CELEBRATION UPC").names[0]
+    r = rate(pool_of(PHONE_12, catalog), 39, PHONE_12["closes"], tax=0.08)
+    assert r.missing == [] and r.ends == ("Poor", "So-so")

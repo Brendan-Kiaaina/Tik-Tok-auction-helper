@@ -254,3 +254,28 @@ PHONE_11 = {"available": 348, "closes": [15] * 12 + [18, 18, 17, 17, 17, 15, 17,
     ("PALDEA EVOLVED ETB", 2, 0, ["Paldea Evolved Elite Trainer Box"]),
     ("ABYSS EYE KR PACK", 37, 0, ["Abyss Eye Booster Pack (Korean Abyss Eye)"]),
 ]}
+
+# Twelfth phone test: raw and graded single cards among Gem packs.
+PHONE_12 = {"available": 366, "closes": [39] * 4 + [45] + [39] * 8, "rows": [
+    ("MEW 30TH FUR #158", 1, 4.79, ["Mew ex - 158/128"]),
+    ("MEWTWO 30TH SIR #151", 1, 4.79, ["Mewtwo ex - 151/128"]),
+    ("MEW 30TH SIR #152", 1, 4.79, ["Mew ex - 152/128"]),
+    ("PSA 10 SYLVEON VMAX #212", 1, 4.79, ["Sylveon VMAX (Alternate Art Secret) (Evolving Skies)"]),
+    ("PSA 1 GOLD STAR MEW #101", 1, 4.79, ["Mew Star (Delta Species) (EX Dragon Frontiers)"]),
+    ("PSA 7 MEW EX HOLO #100", 1, 4.79, ["Mew ex (EX Holon Phantoms)"]),
+    ("PSA 1 GOLD STAR VAPOREON # 102", 1, 4.79, ["Vaporeon Star (EX Power Keepers)"]),
+    ("PSA 10 ESPEON VMAX #270", 1, 4.79, ["Espeon VMAX (Alternate Art Secret) (Fusion Strike)"]),
+    ("MEWTWO GX #78", 1, 4.79, ["Mewtwo GX (Secret Shining)"]),
+    ("SYLVEON VMAX #212", 1, 4.79, ["Sylveon VMAX (Alternate Art Secret) (SWSH07"]),
+    ("GEM VOLUME 6 BOOSTER PACK CH", 168, 4.79, ["Gem Pack Vol 6 Booster Pack"]),
+    ("ESPEON EX SIR #155", 1, 4.79, ["Espeon ex - 155/131"]),
+    ("O MEW EX #232", 1, 4.79, ["Mew ex - 232/091"]),
+    ("UMBREON VMAX #215", 1, 4.79, ["Umbreon VMAX (Alternate Art Secret)"]),
+    ("SYLVEON EX SIR #156", 1, 4.79, ["Sylveon ex - 156/131"]),
+    ("ESPEON VMAX #270", 1, 4.79, ["Espeon VMAX (Alternate Art Secret) (SWSH08"]),
+    ("JOLTEON V SWSH183", 1, 4.79, ["Jolteon V - SWSH183"]),
+    ("SYLVEON EX 30TH SIR #153", 1, 4.79, ["Sylveon ex - 153/128"]),
+    ("SEALED UMBREON EX 30TH UPC PROM", 1, 4.79, ["Umbreon ex - 110 (30th Celebration)"]),
+    ("EEVEE EX PROMO #174", 1, 4.79, ["Eevee ex - 174"]),
+    ("GEM VOLUME 6 BOOSTER PACK CH", 179, 4.79, ["Gem Pack Vol 6 Booster Pack"]),
+]}

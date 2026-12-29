@@ -104,7 +104,10 @@ struct ContentView: View {
     private var results: String {
         let auction = reader.auction
         let check = auction.differs ? "disagrees with the open list" : "agrees with the open list"
-        var lines = ["Prizes left: \(auction.poolCount), \(check) (\(auction.list.counted) of \(auction.list.available ?? 0) read), "
+        let counted = auction.list.counted, open = auction.list.available ?? 0
+        // Reopening the list starts its count again. The prizes read before are kept.
+        let read = auction.isListKnown && counted < open ? "whole list read before, \(counted) of \(open) seen again" : "\(counted) of \(open) read"
+        var lines = ["Prizes left: \(auction.poolCount), \(check) (\(read)), "
             + "sales missed: \(auction.missed), frames: \(reader.framesRead), ms per frame: \(reader.milliseconds), prices from \(reader.pricesFrom)"]
         if let rating = auction.rating { lines += summary(rating) }
         if let recent = auction.recent { lines += recent.details }
