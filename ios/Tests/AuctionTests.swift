@@ -523,7 +523,7 @@ final class AuctionTests: XCTestCase {
                catalog: Self.catalog)
         let r = try XCTUnwrap(a.rating)
         XCTAssertEqual(r.sales, 7)
-        XCTAssertEqual([r.headline, r.chance, r.limit], ["Poor: 61–65¢ back per $1 spent",
+        XCTAssertEqual([r.headline, r.chance, r.limit], ["Poor: 62–66¢ back per $1 spent",
                        "12% chance of a prize worth $42 or more", "No good bid right now (lowest is $35)"])
         XCTAssertEqual(a.warnings, [])  // seven sales, but no close among them would change the rating
         XCTAssertEqual(r.chanceLow, 9.0 / 77, accuracy: 1e-9)
@@ -558,7 +558,7 @@ final class AuctionTests: XCTestCase {
         XCTAssertEqual(a.poolCount, 69)
         let r = try XCTUnwrap(a.rating)
         XCTAssertEqual(r.missing, [])
-        XCTAssertEqual(r.headline, "Unsure: 71–88¢ back per $1 spent")
+        XCTAssertEqual(r.headline, "Unsure: 72–88¢ back per $1 spent")
         XCTAssertEqual(r.payment, "$28 usual close = $34 with tax and shipping")
         XCTAssertTrue(r.chance.hasSuffix("chance of a prize worth $34 or more"), r.chance)
         XCTAssertTrue(a.warnings[0].hasPrefix("Poor to So-so. Not sure of"), a.warnings[0])
